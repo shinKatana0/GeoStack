@@ -1,4 +1,4 @@
-# Geographic data accompanying the Windows portable candidate
+# Geographic data accompanying the portable Windows package
 
 GeoStack-owned application code is Apache-2.0. Geographic databases retain the terms below.
 

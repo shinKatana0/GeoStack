@@ -40,7 +40,7 @@ GeoStack — портативное приложение для Windows 11 x64. 
 Загрузите `SHA256SUMS.txt` из того же выпуска и сравните строку ZIP с результатом:
 
 ```powershell
-Get-FileHash GeoStack-0.5.6-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\GeoStack-*-windows-x64.zip -Algorithm SHA256
 ```
 
 Исполняемые файлы не подписаны. Windows SmartScreen или Smart App Control могут предупредить о них или запретить запуск. Не отключайте защиту Windows. Сборка из исходников и сведения о зависимостях описаны в [BUILD](BUILD.ru.md) и [сторонних уведомлениях](THIRD_PARTY_NOTICES.ru.md).

@@ -40,7 +40,7 @@ GeoStack is portable and runs on Windows 11 x64. The .NET 10 runtime is included
 Download `SHA256SUMS.txt` from the same release and compare its ZIP entry with:
 
 ```powershell
-Get-FileHash GeoStack-0.5.6-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\GeoStack-*-windows-x64.zip -Algorithm SHA256
 ```
 
 The executables are unsigned. Windows SmartScreen or Smart App Control may warn or block them. Do not disable Windows security protections. For source builds and dependency details, see [BUILD](BUILD.md) and [third-party notices](THIRD_PARTY_NOTICES.md).

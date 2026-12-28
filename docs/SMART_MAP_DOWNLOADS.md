@@ -2,7 +2,7 @@
 
 ## Consolidated regional coverage workflow
 
-The consolidated 0.5 candidate uses the accepted compact Hybrid Atlas. Experimental worldwide vector packages are disabled in ordinary startup and absent from normal Map Manager navigation; old experimental references are preserved but ignored. Existing production 0.4 remains unchanged.
+GeoStack for Windows includes a compact Hybrid Atlas. Experimental worldwide vector packages are disabled in ordinary startup and absent from normal Map Manager navigation; old experimental references are preserved but ignored.
 
 The offline preview proposes two separately selectable levels around actual library coordinates:
 
@@ -19,7 +19,7 @@ Actual archive/package sizes and coverage are recorded in each installed `manife
 
 ## Historical downloader implementation and measurements
 
-GeoStack 0.5 provides an explicit, native Windows acquisition path for bounded geographic areas. It is available in the **separate candidate**, not promoted production. Normal map/media browsing stays offline.
+GeoStack downloads detailed maps only for areas you select and confirm. Normal map/media browsing stays offline.
 
 ## Use
 

@@ -3,7 +3,7 @@ English | [Russian](PORTABLE.ru.md)
 # Installation and portable use
 
 <!-- section:scope -->
-## Source-only status
+## Get the portable package
 
 Download the portable Windows 11 x64 package from [Releases](https://github.com/shinKatana0/GeoStack/releases/latest). For build instructions see [BUILD](../BUILD.md).
 
