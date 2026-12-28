@@ -34,10 +34,10 @@ public partial class MainWindow
     private async Task RebuildPlaces()
     {
         placesCancellation?.Cancel();var cancellation=new CancellationTokenSource();placesCancellation=cancellation;
-        var version=++placesVersion; var media=ViewModel.Items.ToArray();
+        var version=++placesVersion; var media=ActiveMapItems();
         try {
             await Task.Delay(250,cancellation.Token);
-            var built=await Task.Run(()=>{using var batch=App.LocationResolver.BeginBatch();return new OffscreenIndex(media,App.LocationResolver.Resolve,cancellation.Token);});
+            var built=await Task.Run(()=>{using var batch=media.Any(m=>m.HasLocation)?App.LocationResolver.BeginBatch():null;return new OffscreenIndex(media,(lat,lon)=>App.LocationResolver.Resolve(lat,lon),cancellation.Token);});
             if(version!=placesVersion)return;places=built;UpdateIndicators();
         } catch(OperationCanceledException) { }
         finally {if(placesCancellation==cancellation)placesCancellation=null;cancellation.Dispose();}
@@ -77,42 +77,80 @@ public partial class MainWindow
     }
     private async Task RefreshLiveLibrary()
     {
-        var selected=(MediaGrid.SelectedItem as MediaViewModel)?.Item.Path;
+        var selected=(MediaGrid.SelectedItem as MediaViewModel)?.Item.Id;
         var visible=FilteredLibrary();
         var pending=ViewModel.ShowItems(visible,Strings.Get(sidebarKey is "NoGps" or "WithGps" ? sidebarKey : "AllMedia"),ViewModel.PageIndex);
-        var item=ViewModel.VisibleItems.FirstOrDefault(m=>m.Item.Path==selected);
+        var item=ViewModel.VisibleItems.FirstOrDefault(m=>m.Item.Id==selected);
         if(item!=null && selectedMedia.Ids.Count==0)MediaGrid.SelectedItem=item;
         await pending;
     }
-    private async Task ShowSelection(IEnumerable<MediaItem> items,string title,string? selected)
+    private async Task ShowSelection(IEnumerable<MediaItem> items,string title,string? selected,bool loadThumbnails=true)
     {
-        var alive=ViewModel.Items.Select(m=>m.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var show=ViewModel.ShowItems(items.Where(m=>alive.Contains(m.Path)),title);
-        var index=ViewModel.Selection.ToList().FindIndex(m=>string.Equals(m.Path,selected,StringComparison.OrdinalIgnoreCase));
-        if(index>=120) { await show;show=ViewModel.ShowPage(index/120); }
-        var item=ViewModel.VisibleItems.FirstOrDefault(m=>m.Item.Path==selected);
+        RefreshActiveScope();
+        var scope = ViewModel.IsImportedSource ? ViewModel.ScopeItems : ViewModel.Items;
+        if(!ReferenceEquals(items,scope))
+        {
+            var alive=scope.Select(m=>m.Id).ToHashSet(MediaItemIdComparer.Instance);
+            items=items.Where(m=>alive.Contains(m.Id));
+        }
+        var show=ViewModel.ShowItems(items,title,loadThumbnails:loadThumbnails);
+        var index=selected==null?-1:SelectionIndex(selected);
+        if(index>=120)
+        {
+            var requested=ViewModel.Selection;
+            await show;
+            if(!ReferenceEquals(requested,ViewModel.Selection))return;
+            show=ViewModel.ShowPage(index/120,loadThumbnails);
+        }
+        var item=selected==null?null:ViewModel.VisibleItems.FirstOrDefault(m=>m.Item.Id==selected);
         if(item!=null) { if(selectedMedia.Ids.Count==0)MediaGrid.SelectedItem=item;MediaGrid.ScrollIntoView(item); }
         await show;RefreshCopyActions();
     }
+    private int SelectionIndex(string id)
+    {
+        for(var index=0;index<ViewModel.Selection.Count;index++)
+            if(MediaItemIdComparer.Instance.Equals(ViewModel.Selection[index].Id,id))return index;
+        return -1;
+    }
     internal async Task NavigateToMedia(MediaItem media)
     {
-        if(!ViewModel.Items.Any(m=>m.Path.Equals(media.Path,StringComparison.OrdinalIgnoreCase)))return;
+        var imported=ViewModel.IsImportedSource;
+        var scope=imported?ViewModel.ScopeItems:ViewModel.Items;
+        if(!scope.Any(m=>MediaItemIdComparer.Instance.Equals(m.Id,media.Id)))return;
         ShowSidebar();
-        if(ViewModel.Selection.Count==ViewModel.Items.Count) { sidebarPlace=null;sidebarKey="AllMedia";ViewModel.RefreshTitle(Strings.Get("AllMedia")); }
+        if(!imported && ViewModel.Selection.Count==ViewModel.Items.Count) { sidebarPlace=null;sidebarKey="AllMedia";ViewModel.RefreshTitle(Strings.Get("AllMedia")); }
         if(!media.HasLocation) {
-            if(!ViewModel.Selection.Any(m=>m.Path==media.Path)) { sidebarPlace=null;sidebarKey="AllMedia";await ShowSelection(ViewModel.Items,Strings.Get("AllMedia"),media.Path); }
-            else await ShowSelection(ViewModel.Selection.ToArray(),ViewModel.SidebarTitle,media.Path);
+            if(SelectionIndex(media.Id)<0)await ShowNavigationScope(media.Id);
+            else await ShowSelection(ViewModel.Selection.ToArray(),ViewModel.SidebarTitle,media.Id);
+            if(imported && SelectionIndex(media.Id)<0)return;
             Atlas.Highlight(media);ViewModel.Status=Strings.Get("NoGpsNavigation");return;
         }
         Atlas.NavigateMedia(media);
-        if(!ViewModel.Selection.Any(m=>m.Path==media.Path)) { sidebarPlace=null;sidebarKey="AllMedia";await ShowSelection(ViewModel.Items,Strings.Get("AllMedia"),media.Path); }
-        else { var index=ViewModel.Selection.ToList().FindIndex(m=>m.Path==media.Path);if(index/120!=ViewModel.PageIndex)await ViewModel.ShowPage(index/120);var model=ViewModel.VisibleItems.First(m=>m.Item.Path==media.Path);MediaGrid.SelectedItem=model;MediaGrid.ScrollIntoView(model); }
+        var index=SelectionIndex(media.Id);
+        if(index<0)await ShowNavigationScope(media.Id);
+        else
+        {
+            var requested=ViewModel.Selection;
+            if(index/120!=ViewModel.PageIndex)await ViewModel.ShowPage(index/120);
+            if(!ReferenceEquals(requested,ViewModel.Selection))return;
+            if(ViewModel.VisibleItems.FirstOrDefault(m=>m.Item.Id==media.Id) is not { } model)return;
+            MediaGrid.SelectedItem=model;MediaGrid.ScrollIntoView(model);
+        }
+        if(imported && SelectionIndex(media.Id)<0)return;
         Atlas.Highlight(media);ViewModel.Status=Strings.Get("GoToLocation")+": "+media.Name;UpdateIndicators();
+    }
+    private Task ShowNavigationScope(string mediaId)
+    {
+        sidebarPlace=null;
+        if(ViewModel.IsImportedSource)return ShowSelection(ViewModel.ScopeItems,ImportedScopeTitle(),mediaId);
+        sidebarKey="AllMedia";
+        return ShowSelection(ViewModel.Items,Strings.Get("AllMedia"),mediaId);
     }
     internal async Task NavigateDestination(OffscreenGroup group)
     {
-        var alive=ViewModel.Items.Select(m=>m.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var members=group.Items.Where(m=>alive.Contains(m.Path)).ToArray();if(members.Length==0)return;
+        var scope=ViewModel.IsImportedSource?ViewModel.ScopeItems:ViewModel.Items;
+        var alive=scope.Select(m=>m.Id).ToHashSet(MediaItemIdComparer.Instance);
+        var members=group.Items.Where(m=>alive.Contains(m.Id)).ToArray();if(members.Length==0)return;
         Atlas.NavigateGroup(members);sidebarPlace=new(members);ShowSidebar();
         await ShowSelection(members,group.Name?.Display(App.Settings.Language) ?? Strings.Get("OtherLocations"),Atlas.SelectedMediaId);UpdateIndicators();
     }
@@ -121,7 +159,7 @@ public partial class MainWindow
     {
         if(!Atlas.Back())return false;
         if(sidebarHistory.TryBack(out var previous)) { sidebarPlace=previous.Place;sidebarKey=previous.Key;await ShowSelection(previous.Items,previous.Items.Length==ViewModel.Items.Count?Strings.Get("AllMedia"):previous.Place==null?Strings.Get(previous.Key):Atlas.Describe(previous.Place.Latitude,previous.Place.Longitude),previous.Selected); }
-        if(!ViewModel.Items.Any(m=>m.Path.Equals(Atlas.SelectedMediaId,StringComparison.OrdinalIgnoreCase)))Atlas.Highlight(null);
+        if(!ViewModel.Items.Any(m=>MediaItemIdComparer.Instance.Equals(m.Id,Atlas.SelectedMediaId)))Atlas.Highlight(null);
         UpdateIndicators();return true;
     }
     private async void Media_DoubleClick(object sender,MouseButtonEventArgs e)
@@ -142,9 +180,53 @@ public partial class MainWindow
     private async void OpenPreview_Click(object sender,RoutedEventArgs e)
     {
         if(ActiveLibraryMedia() is not { } media) { ViewModel.Status=Strings.Get("SelectMedia");return; }
+        if(media.Item.IsImported && SelectionIndex(media.Item.Id)<0)return;
         var window=DialogLayout.Window(this,"OpenPreview",1000,760,out var panel);
-        var close=DialogLayout.Button("Close",window.Close);close.IsCancel=true;close.HorizontalAlignment=HorizontalAlignment.Right;DockPanel.SetDock(close,Dock.Bottom);panel.Children.Add(close);
-        var label=new TextBlock { Text=media.Name+(media.Item.Kind=="Video"?" · "+Strings.Get("VideoFramePreview"):""),TextWrapping=TextWrapping.Wrap,Margin=new(4,4,4,12) };DockPanel.SetDock(label,Dock.Top);panel.Children.Add(label);
-        var image=new Image { Stretch=Stretch.Uniform };panel.Children.Add(image);window.Show();image.Source=await ViewModel.Previews.GetAsync(media.Item.Path);
+        var controls=new WrapPanel {HorizontalAlignment=HorizontalAlignment.Right};DockPanel.SetDock(controls,Dock.Bottom);panel.Children.Add(controls);
+        var close=DialogLayout.Button("Close",window.Close);close.IsCancel=true;
+        var label=new TextBlock { TextWrapping=TextWrapping.Wrap,Margin=new(4,4,4,12) };DockPanel.SetDock(label,Dock.Top);panel.Children.Add(label);
+        var image=new Image { Stretch=Stretch.Uniform };panel.Children.Add(image);
+        var closed=false;
+        CancellationTokenSource? cancellation=null;
+        async Task Display(MediaItem item)
+        {
+            cancellation?.Cancel();cancellation?.Dispose();cancellation=new();var token=cancellation.Token;
+            label.Text=item.Name+(item.Kind=="Video"?" · "+Strings.Get("VideoFramePreview"):"");
+            image.Source=null;
+            var source=await ViewModel.Previews.GetAsync(item,false,token);
+            if(!closed && !token.IsCancellationRequested)
+            {
+                image.Source=source;
+                if(source==null)label.Text=item.Name+" - "+(item.IsImported?OriginalFeedback(item):Strings.Get("PreviewUnavailable"));
+            }
+        }
+        if(media.Item.IsImported)
+        {
+            importedPreviewWindow?.Close();importedPreviewWindow=window;
+            var items=ViewModel.Selection;
+            var position=SelectionIndex(media.Item.Id);
+            var previous=DialogLayout.Button("CollectionPreviousOriginal",()=>{});
+            var next=DialogLayout.Button("CollectionNextOriginal",()=>{});
+            void SetButtons() { previous.IsEnabled=position>0;next.IsEnabled=position<items.Count-1; }
+            async Task Move(int offset)
+            {
+                var target=position+offset;
+                if(target<0 || target>=items.Count)return;
+                position=target;SetButtons();await Display(items[position]);
+            }
+            previous.Click+=async (_,_)=>await Move(-1);next.Click+=async (_,_)=>await Move(1);
+            window.PreviewKeyDown+=async (_,key)=>
+            {
+                if(key.Key is Key.Left or Key.Right) {key.Handled=true;await Move(key.Key==Key.Left?-1:1);}
+            };
+            SetButtons();controls.Children.Add(previous);controls.Children.Add(next);
+        }
+        controls.Children.Add(close);
+        window.Closed+=(_,_)=>
+        {
+            closed=true;cancellation?.Cancel();cancellation?.Dispose();image.Source=null;window.Content=null;
+            if(importedPreviewWindow==window)importedPreviewWindow=null;
+        };
+        window.Show();await Display(media.Item);
     }
 }

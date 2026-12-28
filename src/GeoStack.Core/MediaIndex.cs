@@ -20,6 +20,7 @@ public sealed class MediaIndex : IDisposable
     private static string Quote(string s) => "'" + s.Replace("'", "''") + "'";
     public void Upsert(MediaItem item)
     {
+        if(item.IsImported)throw new InvalidOperationException("Imported collection records cannot enter the standalone index");
         var key = MediaInputs.NormalizePath(item.Path);
         Execute($"DELETE FROM media WHERE path={Quote(item.Path)} AND path<>{Quote(key)}; INSERT INTO media SELECT {Quote(key)},{Quote(JsonSerializer.Serialize(item))} WHERE NOT EXISTS(SELECT 1 FROM exclusions WHERE path={Quote(Identity(key))}) ON CONFLICT(path) DO UPDATE SET payload=excluded.payload;");
     }

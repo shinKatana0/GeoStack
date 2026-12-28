@@ -32,7 +32,7 @@ public partial class MainWindow
         style.Setters.Add(new Setter(Control.TemplateProperty,template));remove.Style=style;
         menu.Opened+=(_,_)=>{
             remove.Header=Strings.Get("RemoveFromLibrary");AutomationProperties.SetName(remove,Strings.Get("RemoveFromLibrary"));
-            remove.IsEnabled=!removingFromLibrary && !OwnedWindows.OfType<CopyWindow>().Any() && (menu.PlacementTarget as FrameworkElement)?.DataContext is MediaViewModel;
+            remove.IsEnabled=!ViewModel.IsImportedSource && !removingFromLibrary && !OwnedWindows.OfType<CopyWindow>().Any() && (menu.PlacementTarget as FrameworkElement)?.DataContext is MediaViewModel;
         };
         remove.Click+=async(_,_)=>{if((menu.PlacementTarget as FrameworkElement)?.DataContext is MediaViewModel media)await RemoveMediaFromLibrary(media.Item);};
         return menu;
@@ -57,7 +57,7 @@ public partial class MainWindow
     internal Task RemoveMediaFromLibrary(MediaItem media) => RemoveMediaBatch([media],true);
     internal async Task RemoveMediaBatch(IReadOnlyList<MediaItem> media,bool individual=false)
     {
-        if(removingFromLibrary || OwnedWindows.OfType<CopyWindow>().Any() || media.Count==0)return;
+        if(ViewModel.IsImportedSource || media.Any(m=>m.IsImported) || removingFromLibrary || OwnedWindows.OfType<CopyWindow>().Any() || media.Count==0)return;
         removingFromLibrary=true;
         try
         {

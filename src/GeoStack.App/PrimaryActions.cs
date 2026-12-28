@@ -25,9 +25,9 @@ public partial class MainWindow
         var count=selectedMedia.Ids.Count;
         RefreshSelectionSummary();
         var label=Strings.Get("CopyToLocation");
-        copyActionLabel.Text=count>0?$"{label} ({count})":label;CopyButton.IsEnabled=count>0;
+        copyActionLabel.Text=count>0?$"{label} ({count})":label;CopyButton.IsEnabled=!ViewModel.IsImportedSource && count>0;
         AutomationProperties.SetName(CopyButton,copyActionLabel.Text);
         CopyStackButton.Visibility=sidebarPlace==null?Visibility.Collapsed:Visibility.Visible;
-        CopyStackButton.IsEnabled=sidebarPlace!=null && ViewModel.Selection.Count>0;
+        CopyStackButton.IsEnabled=!ViewModel.IsImportedSource && sidebarPlace!=null && ViewModel.Selection.Count>0;
     }
 }

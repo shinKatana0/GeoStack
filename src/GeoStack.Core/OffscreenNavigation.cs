@@ -20,7 +20,7 @@ public sealed class OffscreenIndex
     public OffscreenIndex(IEnumerable<MediaItem> items, Func<double?,double?,GeographicLocation> resolve,CancellationToken token=default)
     {
         var names = new Dictionary<(double,double), GeographicLocation>();
-        Places = items.Where(m => m.HasLocation).DistinctBy(m => m.Path, StringComparer.OrdinalIgnoreCase).Select(m => {
+        Places = items.Where(m => m.HasLocation).DistinctBy(m => m.Id, MediaItemIdComparer.Instance).Select(m => {
             token.ThrowIfCancellationRequested();
             var key = (m.Latitude!.Value,m.Longitude!.Value);
             if (!names.TryGetValue(key,out var location)) names[key] = location = resolve(key.Item1,key.Item2);
@@ -72,6 +72,7 @@ public sealed class LocationHistory<T>
 {
     private readonly List<T> entries=[];
     public int Count => entries.Count;
+    public void Clear()=>entries.Clear();
     public bool Push(T entry) { if(entries.Count>0 && EqualityComparer<T>.Default.Equals(entries[^1],entry)) return false; entries.Add(entry); if(entries.Count>20) entries.RemoveAt(0); return true; }
     public bool TryBack(out T value) { if(entries.Count==0) { value=default!;return false; } value=entries[^1];entries.RemoveAt(entries.Count-1);return true; }
 }

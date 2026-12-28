@@ -5,7 +5,7 @@
 <!-- section:download -->
 ## Состояние загрузки
 
-GeoStack 0.5.5 для Windows 11 x64 доступен в [официальном выпуске v0.5.5](https://github.com/shinKatana0/GeoStack/releases/tag/v0.5.5). Загрузите там полный ZIP и контрольные суммы SHA-256. Локальная папка разработки не является официальным выпуском.
+GeoStack для Windows 11 x64 доступен в [последнем официальном выпуске](https://github.com/shinKatana0/GeoStack/releases/latest). Загрузите там полный ZIP и контрольные суммы SHA-256. Локальная папка разработки не является официальным выпуском.
 
 <!-- section:install -->
 ## Установка и запуск

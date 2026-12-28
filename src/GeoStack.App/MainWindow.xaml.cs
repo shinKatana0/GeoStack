@@ -22,10 +22,10 @@ public partial class MainWindow : Window
     {
         InitializeComponent(); StartupTrace.Mark("WindowXamlLoaded");
         ViewModel = new(); StartupTrace.Mark("ViewModelAndIndexLoaded"); DataContext = ViewModel;
-        Atlas.Items = ViewModel.Items; Atlas.Previews = ViewModel.Previews;
-        ViewModel.LibraryChanged += () => { Atlas.Items = ViewModel.Items; Atlas.InvalidateVisual(); placesRefresh = RebuildPlaces(); if(ViewModel.IsScanning && sidebarPlace==null) _=RefreshLiveLibrary(); };
+        Atlas.Items = ActiveMapItems(); Atlas.Previews = ViewModel.Previews;
+        ViewModel.LibraryChanged += () => { Atlas.Items = ActiveMapItems(); Atlas.InvalidateVisual(); placesRefresh = RebuildPlaces(); if(ViewModel.IsScanning && sidebarPlace==null) _=RefreshLiveLibrary(); };
         Atlas.StackSelected += async (cluster, title) => { sidebarPlace = cluster; ShowSidebar(); await ShowSelection(cluster.Items, title, Atlas.SelectedMediaId); };
-        InitializeBrowsing(); InitializeMultiSelection();
+        InitializeBrowsing(); InitializeMultiSelection(); InitializeCollectionFiltering(); InitializeCollectionSources();
         Deactivated += (_,_) => HideImportOverlay();
         Localize(); Closing += OnClosing; Closed += async (_,_) => { await Atlas.Tiles.DisposeAsync();if(Atlas.AtlasPilot!=null)await Atlas.AtlasPilot.DisposeAsync(); };
         WindowLayout.Attach(this, "Main"); SourceInitialized += (_, _) => App.ApplyTheme();
@@ -62,7 +62,7 @@ public partial class MainWindow : Window
         System.Windows.Automation.AutomationProperties.SetName(PreviousPageButton, Strings.Get("PreviousPage"));
         System.Windows.Automation.AutomationProperties.SetName(NextPageButton, Strings.Get("NextPage"));
         ImportHint.Text = Strings.Get("DropToAdd");
-        LocalizeBrowsing(); AdaptMainLayout();
+        LocalizeBrowsing(); LocalizeCollectionSources(); AdaptMainLayout();
     }
     private async void Open_Click(object sender, RoutedEventArgs e)
     {
@@ -71,17 +71,30 @@ public partial class MainWindow : Window
     }
     public async Task ScanFolder(string path) { sidebarPlace = null; sidebarKey = "AllMedia"; await ViewModel.ScanAsync(path); if (ViewModel.Items.Count > 0) { var show = ViewModel.ShowItems(ViewModel.Items, Strings.Get("AllMedia")); MediaGrid.SelectedIndex = 0; await show; } }
     private void Cancel_Click(object sender, RoutedEventArgs e) => ViewModel.ScanCancellation?.Cancel();
-    private async void Library_Click(object sender, RoutedEventArgs e) { sidebarPlace = null; sidebarKey = "AllMedia"; ShowSidebar(); await ShowSelection(ViewModel.Items, Strings.Get("AllMedia"), Atlas.SelectedMediaId); }
-    private async void NoGps_Click(object sender, RoutedEventArgs e) { sidebarPlace = null; sidebarKey = "NoGps"; ShowSidebar(); PreviewMessage.Text = Strings.Get("NoGpsHint"); await ViewModel.ShowItems(ViewModel.Items.Where(x => !x.HasLocation), Strings.Get("NoGps")); }
+    private async void Library_Click(object sender, RoutedEventArgs e)
+    {
+        if(ViewModel.IsImportedSource && !ViewModel.CanChangeSource)return;
+        sidebarPlace = null; sidebarKey = "AllMedia"; ShowSidebar();
+        if(ViewModel.IsImportedSource)await ApplyCollectionViewAsync();
+        else await ShowSelection(ViewModel.Items, Strings.Get("AllMedia"), Atlas.SelectedMediaId);
+    }
+    private async void NoGps_Click(object sender, RoutedEventArgs e)
+    {
+        if(ViewModel.IsImportedSource && !ViewModel.CanChangeSource)return;
+        sidebarPlace = null; sidebarKey = "NoGps"; ShowSidebar();
+        if(ViewModel.IsImportedSource)await ApplyCollectionViewAsync();
+        else { RefreshActiveScope(); PreviewMessage.Text = Strings.Get("NoGpsHint"); await ViewModel.ShowItems(FilteredLibrary(), Strings.Get("NoGps")); }
+    }
     private void ShowSidebar() { sidebarVisible = true; AdaptMainLayout(); }
-    private void Sidebar_Click(object sender, RoutedEventArgs e) { sidebarVisible = !sidebarVisible; AdaptMainLayout(); }
+    private void Sidebar_Click(object sender, RoutedEventArgs e) { sidebarVisible = !sidebarVisible; if(!sidebarVisible)HideCollectionFilters(); AdaptMainLayout(); }
     private void AdaptMainLayout()
     {
         SidebarColumn.Width = new(sidebarVisible ? ActualWidth < 1100 ? 330 : 390 : 0);
+        if(sidebarVisible)CollectionFilters.Width=SidebarColumn.Width.Value;
         var compact = ActualHeight < 800;
         MediaHeaderTitle.TextWrapping=compact?TextWrapping.NoWrap:TextWrapping.Wrap;
         MediaHeaderTitle.TextTrimming=TextTrimming.CharacterEllipsis;
-        OpenPreviewButton.Content=Strings.Get(compact?"PreviewCompact":"OpenPreview");
+        OpenPreviewButton.Content=Strings.Get(ViewModel.IsImportedSource?"OpenVerifiedOriginal":compact?"PreviewCompact":"OpenPreview");
         SortButton.Content=Strings.Get(compact?(ViewModel.SortNewest?"DateCompact":"NameCompact"):(ViewModel.SortNewest?"SortDate":"SortName"));
         SortButton.ToolTip=Strings.Get(ViewModel.SortNewest?"SortDate":"SortName");
         var shortest=ActualHeight<600;
@@ -133,8 +146,8 @@ public partial class MainWindow : Window
         if (ActiveLibraryMedia() is not { } media) { PreviewMessage.Text = Strings.Get("SelectMedia"); PreviewName.Text = PreviewDetails.Text = ""; return; }
         Atlas.Highlight(media.Item);
         PreviewName.Text = media.Name; PreviewName.ToolTip = media.Item.Path; PreviewDetails.Text = media.Details; PreviewMessage.Text = Strings.Get("Loading");
-        var image = await ViewModel.Previews.GetAsync(media.Item.Path, true); if (version != previewVersion) return;
-        PreviewImage.Source = image; PreviewMessage.Text = image == null ? Strings.Get(File.Exists(media.Item.Path) ? "PreviewUnavailable" : "SourceMissing") : "";
+        var image = await ViewModel.Previews.GetAsync(media.Item, true); if (version != previewVersion) return;
+        PreviewImage.Source = image; PreviewMessage.Text = image == null ? media.Item.IsImported ? OriginalFeedback(media.Item) : Strings.Get(File.Exists(media.Item.Path) ? "PreviewUnavailable" : "SourceMissing") : "";
         PreviewDetails.Text = Strings.Get(media.Item.Kind) + " · " + media.Details + (media.Item.Captured == null ? "" : " · " + media.Item.Captured);
     }
     private void Details_Click(object sender, RoutedEventArgs e) => ShowMessage(ViewModel.Errors.Count == 0 ? ViewModel.Status : string.Join(Environment.NewLine, ViewModel.Errors.Take(30)), Strings.Get("ErrorDetails"));
@@ -150,8 +163,9 @@ public partial class MainWindow : Window
         try { App.Settings.Save(App.SettingsPath); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { ShowMessage(ex.Message, Strings.Get("Settings")); }
         Strings.SetLanguage(App.Settings.Language); App.ApplyTheme(); Localize(); ViewModel.RefreshLanguage(); ViewModel.Status = Strings.Get("Saved");
         foreach (var media in ViewModel.VisibleItems) media.RefreshLanguage();
-        ViewModel.RefreshTitle(sidebarPlace == null ? Strings.Get(sidebarKey) : Atlas.Describe(sidebarPlace.Latitude, sidebarPlace.Longitude));
+        ViewModel.RefreshTitle(sidebarPlace == null ? ViewModel.IsImportedSource ? ImportedScopeTitle() : Strings.Get(sidebarKey)
+            : Atlas.Describe(sidebarPlace.Latitude, sidebarPlace.Longitude));
     }
-    private void OnClosing(object? sender, CancelEventArgs e) { if(dropImportActive){closeAfterDrop=true;ViewModel.ScanCancellation?.Cancel();e.Cancel=true;return;} if (ViewModel.IsScanning) { ViewModel.ScanCancellation?.Cancel(); e.Cancel = true; ViewModel.PropertyChanged -= CloseWhenReady; ViewModel.PropertyChanged += CloseWhenReady; } }
+    private void OnClosing(object? sender, CancelEventArgs e) { if(collectionCancellation!=null){closeAfterCollection=true;collectionCancellation.Cancel();e.Cancel=true;return;} if(dropImportActive){closeAfterDrop=true;ViewModel.ScanCancellation?.Cancel();e.Cancel=true;return;} if (ViewModel.IsScanning) { ViewModel.ScanCancellation?.Cancel(); e.Cancel = true; ViewModel.PropertyChanged -= CloseWhenReady; ViewModel.PropertyChanged += CloseWhenReady; } }
     private void CloseWhenReady(object? sender, PropertyChangedEventArgs e) { if (e.PropertyName == nameof(MainViewModel.IsScanning) && !ViewModel.IsScanning) { ViewModel.PropertyChanged -= CloseWhenReady; Close(); } }
 }

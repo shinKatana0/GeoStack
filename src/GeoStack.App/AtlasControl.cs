@@ -18,7 +18,7 @@ public sealed partial class AtlasControl : FrameworkElement
     private readonly List<Country> countries = [];
     private readonly List<City> cities = [];
     private readonly List<(Rect Bounds, MediaCluster Cluster)> hits = [];
-    private readonly Dictionary<string, ImageSource?> thumbnails = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, ImageSource?> thumbnails = new(MediaItemIdComparer.Instance);
     private readonly DispatcherTimer animation;
     private Point center = new(.5, .46), targetCenter = new(.5, .46);
     private double zoom = 1, targetZoom = 1;
@@ -45,8 +45,9 @@ public sealed partial class AtlasControl : FrameworkElement
     internal void SetComparisonCamera(double latitude,double longitude,int z){animation.Stop();pilotAnimating=false;var p=Geo.Project(latitude,longitude);center=targetCenter=new(p.X,p.Y);zoom=targetZoom=256*Math.Pow(2,z)*1.01/Math.Max(ActualWidth,850);InvalidateVisual();}
     public OfflineTileLayer Tiles { get; } = new(App.DataDirectory);
     internal OfflineTileLayer ActiveTiles => AtlasPilot is {Enabled:true} pilot ? pilot.RasterTiles : Tiles;
-    public IReadOnlyList<MediaItem> Items { get => items; set { items = value; clusteredWorld = -1; thumbnails.Clear(); thumbnailGeneration++; InvalidateVisual(); } }
+    public IReadOnlyList<MediaItem> Items { get => items; set { thumbnailCancellation.Cancel();thumbnailCancellation.Dispose();thumbnailCancellation=new();items = value; clusteredWorld = -1; thumbnails.Clear(); thumbnailGeneration++; InvalidateVisual(); } }
     public PreviewService? Previews { get; set; }
+    internal bool AllowImportedMarkerPreviews { get; set; } = true;
     public event Action<MediaCluster, string>? StackSelected;
     public int CountryCount => countries.Count;
     public int CityCount => cities.Count;
@@ -108,7 +109,7 @@ public sealed partial class AtlasControl : FrameworkElement
     }
     private Point Screen(double x, double y) => new(Geo.WrappedDelta(x - center.X) * World + ActualWidth / 2, (y - center.Y) * World + ActualHeight / 2);
     private Point ScreenGeo(double lat, double lon) { var p = Geo.Project(lat, lon); return Screen(p.X, p.Y); }
-    internal IReadOnlyDictionary<string, Point> MediaPositionsForVerification() => Items.Where(m => m.HasLocation).ToDictionary(m => m.Path, m => ScreenGeo(m.Latitude!.Value, m.Longitude!.Value));
+    internal IReadOnlyDictionary<string, Point> MediaPositionsForVerification() => Items.Where(m => m.HasLocation).ToDictionary(m => m.Id, m => ScreenGeo(m.Latitude!.Value, m.Longitude!.Value));
     public void Fit() { targetZoom = 1; targetCenter = new(.5, .46); animation.Start(); }
     public void FitLocations(IEnumerable<MediaItem>? selection = null)
     {
@@ -237,10 +238,10 @@ public sealed partial class AtlasControl : FrameworkElement
         {
             var p = ScreenGeo(cluster.Latitude, cluster.Longitude); if (p.X < -60 || p.Y < -60 || p.X > ActualWidth + 60 || p.Y > ActualHeight + 60) continue;
             var rect = new Rect(p.X - 27, p.Y - 28, 54, 54);
-            var active = cluster.Items.Any(m => m.Path == selectedPath); var hover = cluster.Items[0].Path == hoveredPath;
+            var active = cluster.Items.Any(m => m.Id == selectedPath); var hover = cluster.Items[0].Id == hoveredPath;
             if (active || hover) dc.DrawRoundedRectangle(null, new Pen(Brush(active ? "#20CDBA" : "#6BCFC4"), active ? 4 : 2), new(rect.X - 5, rect.Y - 5, 64, 64), 10, 10);
-            var first = cluster.Items.FirstOrDefault(m => m.Path == selectedPath) ?? cluster.Items[0];
-            var cards = cluster.Items.Where(m => m.Path != first.Path).Take(2).Reverse().ToArray();
+            var first = cluster.Items.FirstOrDefault(m => m.Id == selectedPath) ?? cluster.Items[0];
+            var cards = cluster.Items.Where(m => m.Id != first.Id).Take(2).Reverse().ToArray();
             for (var i = 0; i < cards.Length; i++) DrawPhotoCard(dc, cards[i], new Rect(rect.X + (cards.Length-i)*5, rect.Y - (cards.Length-i)*5,54,54));
             DrawPhotoCard(dc, first, rect);
             var count = cluster.Items.Count.ToString(CultureInfo.InvariantCulture);
@@ -259,7 +260,7 @@ public sealed partial class AtlasControl : FrameworkElement
     {
         dc.DrawRoundedRectangle(Brush("#25000000"), null, new(rect.X+2,rect.Y+3,rect.Width+2,rect.Height+2),7,7);
         dc.DrawRoundedRectangle(Brush("#FFFFFF"), new Pen(Brush("#FFFFFF"),3),rect,7,7);
-        if(thumbnails.TryGetValue(media.Path,out var thumbnail) && thumbnail!=null)
+        if(thumbnails.TryGetValue(media.Id,out var thumbnail) && thumbnail!=null)
         {
             dc.PushClip(new RectangleGeometry(rect,5,5));var aspect=thumbnail.Width/thumbnail.Height;
             var imageRect=aspect>1?new Rect(rect.X-(rect.Width*aspect-rect.Width)/2,rect.Y,rect.Width*aspect,rect.Height):new Rect(rect.X,rect.Y-(rect.Height/aspect-rect.Height)/2,rect.Width,rect.Height/aspect);
@@ -268,21 +269,23 @@ public sealed partial class AtlasControl : FrameworkElement
         else
         {
             dc.DrawRoundedRectangle(Brush("#187E77"),null,rect,5,5);Text(dc,media.Kind=="Video"?"\u25B6":"\u25C7",rect.TopLeft+new Vector(17,12),Brushes.White,23);
-            if(!thumbnails.ContainsKey(media.Path) && Previews!=null) { thumbnails[media.Path]=null;_=LoadThumbnail(media.Path); }
+            if((!media.IsImported || AllowImportedMarkerPreviews) && !thumbnails.ContainsKey(media.Id) && Previews!=null) { thumbnails[media.Id]=null;_=LoadEntryThumbnail(media); }
         }
     }
     internal IReadOnlyList<Rect> VisibleMarkerBounds => hits.Select(h=>h.Bounds).ToArray();
     internal int LoadedMarkerThumbnails => thumbnails.Values.Count(i=>i!=null);
     private int thumbnailGeneration;
+    private CancellationTokenSource thumbnailCancellation=new();
     private bool markerRefreshPending;
-    private async Task LoadThumbnail(string path)
+    private Task LoadThumbnail(string path)=>LoadEntryThumbnail(new MediaItem(path,null,null,MediaTypes.Detect(path)??"Photo"));
+    private async Task LoadEntryThumbnail(MediaItem media)
     {
-        var generation=thumbnailGeneration;var previews=Previews!;
+        var generation=thumbnailGeneration;var previews=Previews!;var token=thumbnailCancellation.Token;
         // File fingerprints and preview lookup stay off the input/render thread.
-        var image=await Task.Run(()=>previews.GetAsync(path,true)).ConfigureAwait(false);
+        var image=await Task.Run(()=>previews.GetAsync(media,true,token)).ConfigureAwait(false);
         await Dispatcher.InvokeAsync(()=>{
             if(generation!=thumbnailGeneration)return;
-            if(thumbnails.Count>192)thumbnails.Clear();thumbnails[path]=image;
+            if(thumbnails.Count>192)thumbnails.Clear();thumbnails[media.Id]=image;
             if(markerRefreshPending)return;markerRefreshPending=true;
             Dispatcher.BeginInvoke(()=>{markerRefreshPending=false;InvalidateVisual();},DispatcherPriority.Background);
         },DispatcherPriority.Background);
@@ -311,7 +314,7 @@ public sealed partial class AtlasControl : FrameworkElement
     }
     protected override void OnMouseMove(MouseEventArgs e)
     {
-        if (!dragging) { var hit = hits.LastOrDefault(h => h.Bounds.Contains(e.GetPosition(this))); var path = hit.Cluster?.Items[0].Path; Cursor = path != null ? Cursors.Hand : Cursors.Arrow; if (path != hoveredPath) { hoveredPath = path; InvalidateVisual(); } return; }
+        if (!dragging) { var hit = hits.LastOrDefault(h => h.Bounds.Contains(e.GetPosition(this))); var path = hit.Cluster?.Items[0].Id; Cursor = path != null ? Cursors.Hand : Cursors.Arrow; if (path != hoveredPath) { hoveredPath = path; InvalidateVisual(); } return; }
         var current = e.GetPosition(this); var delta = current - lastPointer; PanPixels(delta); lastPointer = current;
     }
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
@@ -320,7 +323,7 @@ public sealed partial class AtlasControl : FrameworkElement
         if ((e.GetPosition(this) - downPointer).Length < 5)
         {
             var hit = hits.LastOrDefault(h => h.Bounds.Contains(e.GetPosition(this)));
-            if (hit.Cluster != null) { selectedPath = hit.Cluster.Items.FirstOrDefault(m => m.Path == selectedPath)?.Path ?? hit.Cluster.Items[0].Path; InvalidateVisual(); StackSelected?.Invoke(hit.Cluster, Describe(hit.Cluster.Latitude, hit.Cluster.Longitude)); }
+            if (hit.Cluster != null) { selectedPath = hit.Cluster.Items.FirstOrDefault(m => m.Id == selectedPath)?.Id ?? hit.Cluster.Items[0].Id; InvalidateVisual(); StackSelected?.Invoke(hit.Cluster, Describe(hit.Cluster.Latitude, hit.Cluster.Longitude)); }
         }
     }
     protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo) { var ratio=Math.Max(sizeInfo.PreviousSize.Width,850)/Math.Max(sizeInfo.NewSize.Width,850);zoom*=ratio;targetZoom*=ratio;base.OnRenderSizeChanged(sizeInfo);InvalidateVisual(); }

@@ -8,7 +8,12 @@ namespace GeoStack.Core;
 
 public sealed record MediaItem(string Path, double? Latitude, double? Longitude, string Kind, string? Captured = null, string? Error = null)
 {
-    public string Name => System.IO.Path.GetFileName(Path);
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public ImportedMediaBinding? Imported { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore] public MediaIdentity Identity => Imported is { } b ? new ImportedItemIdentity(b.CollectionId,b.SnapshotId,b.RecordId) : new LocalLibraryItemIdentity(Path.ToUpperInvariant());
+    [System.Text.Json.Serialization.JsonIgnore] public string Id => Imported is { } b ? $"imported:{b.CollectionId}:{b.SnapshotId}:{b.RecordId}" : Path;
+    [System.Text.Json.Serialization.JsonIgnore] public bool IsImported => Imported != null;
+    public string Name => Imported?.DisplayName ?? System.IO.Path.GetFileName(Path);
     public bool HasLocation => Geo.IsValid(Latitude, Longitude);
 }
 

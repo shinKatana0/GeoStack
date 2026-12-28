@@ -27,4 +27,14 @@ public sealed class AtlasPilotTests
     {
         var folder=Folder();Write(folder,"world",1,[[[2,.5],[.5,.5],[.5,.6],[2,.5]]]);await Assert.ThrowsAsync<InvalidDataException>(()=>NativeAtlasPilot.LoadAsync(folder,folder));
     }
+    [Fact] public async Task PackedCoordinatesPreserveGeometryAndRejectExtraOrMissingOrdinates()
+    {
+        var folder=Folder();Write(folder,"world",1,[[[.123456789123,.5],[.5,.5],[.5,.6],[.123456789123,.5]]]);
+        await using(var atlas=await NativeAtlasPilot.LoadAsync(folder,folder)){Assert.Equal(1,atlas.FeatureCount);Assert.Equal(4,atlas.VertexCount);}
+        foreach(var coordinate in new[]{new[]{.5},new[]{.5,.5,.5}})
+        {
+            var invalid=Folder();Write(invalid,"world",1,[[coordinate,[.5,.6]]]);
+            await Assert.ThrowsAsync<InvalidDataException>(()=>NativeAtlasPilot.LoadAsync(invalid,invalid));
+        }
+    }
 }

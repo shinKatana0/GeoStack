@@ -1,7 +1,11 @@
 {
   "Schema": 1,
-  "Version": "0.5.5",
+  "Version": "0.5.6",
   "DocumentPairs": [
+    {
+      "English": "release/windows056/RELEASE_NOTES.en.md",
+      "Russian": "release/windows056/RELEASE_NOTES.ru.md"
+    },
     {
       "English": "ARCHITECTURE.md",
       "Russian": "ARCHITECTURE.ru.md"
@@ -93,10 +97,24 @@
     {
       "English": "docs/WINDOWS_RELEASE.md",
       "Russian": "docs/WINDOWS_RELEASE.ru.md"
+    },
+    {
+      "English": "docs/WINDOWS_056.md",
+      "Russian": "docs/WINDOWS_056.ru.md"
+    },
+    {
+      "English": "docs/PORTABLE_README.md",
+      "Russian": "docs/PORTABLE_README.ru.md"
     }
   ],
   "MachineMarkdown": {
-    "AGENTS.md": "English-only machine-consumed contributor instructions; not reader documentation"
+    "AGENTS.md": "English-only machine-consumed contributor instructions; not reader documentation",
+    "docs/MAP_SOURCES_AND_LICENSES.md": "English technical build/source-access reference, accompanied by bilingual user guidance in docs/WINDOWS_056.md and docs/WINDOWS_056.ru.md",
+    "docs/SMART_MAP_DOWNLOADS.md": "English technical build/source-access reference, accompanied by bilingual user guidance in docs/WINDOWS_056.md and docs/WINDOWS_056.ru.md",
+    "release/windows056/SOURCE_ACCESS.md": "English technical build/source-access reference, accompanied by bilingual user guidance in docs/WINDOWS_056.md and docs/WINDOWS_056.ru.md",
+    "docs/integration/v1/README.md": "Technical specification, build reference or upstream attribution",
+    "docs/integration/v1/SPEC.md": "Technical specification, build reference or upstream attribution",
+    "docs/integration/v1/corpus/EXPECTED.md": "Technical specification, build reference or upstream attribution"
   },
   "ExternalCyrillic": {
     "assets/geography/cities.geojson": {
@@ -149,6 +167,7 @@
     }
   },
   "LocalizationArrays": [
+    "src/GeoStack.App/Resources/CollectionStrings.json",
     "src/GeoStack.App/Resources/AdditionalStrings.json",
     "src/GeoStack.App/Resources/BrowsingStrings.json",
     "src/GeoStack.App/Resources/DownloadStrings.json",

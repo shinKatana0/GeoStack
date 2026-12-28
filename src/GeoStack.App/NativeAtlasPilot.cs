@@ -16,11 +16,27 @@ public sealed partial class NativeAtlasPilot : IAsyncDisposable
 {
     public sealed record Feature(int Lod,string Kind,bool Polygon,double[][][] Paths);
     public sealed record Place(string Id,double X,double Y,string Name,string English,string Russian,double MinZoom,bool Country);
+    internal sealed record PackageMetadata(int Schema,string Id,double[] Coverage,Place[] Labels);
     public sealed record Package(int Schema,string Id,double[] Coverage,Feature[] Features,Place[] Labels);
-    private sealed record Shape(int Lod,string Kind,bool Polygon,Geometry Geometry,Rect Bounds);
+    internal sealed class Shape
+    {
+        public int Lod {get;}
+        public string Kind {get;}
+        public bool Polygon {get;}
+        public Rect Bounds {get;}
+        private readonly Geometry? geometry;
+        private readonly WorldGeometryStore? store;
+        internal uint[] Coordinates {get;}=[];
+        public Geometry Geometry=>geometry ?? store!.Get(this);
+        public Shape(int lod,string kind,bool polygon,Geometry geometry,Rect bounds)
+        {Lod=lod;Kind=kind;Polygon=polygon;this.geometry=geometry;Bounds=bounds;}
+        public Shape(int lod,string kind,bool polygon,uint[] coordinates,Rect bounds,WorldGeometryStore store)
+        {Lod=lod;Kind=kind;Polygon=polygon;Coordinates=coordinates;Bounds=bounds;this.store=store;}
+    }
     private sealed class Dataset
     {
         public required Package Data;
+        public WorldGeometryStore? WorldGeometry;
         public Dictionary<(int Target,int Level),Geometry> CoverageBands=[];
         public List<Shape> Shapes=[];
         public Dictionary<(int,int),List<Shape>> Index=[];
@@ -82,27 +98,42 @@ public sealed partial class NativeAtlasPilot : IAsyncDisposable
     public static async Task<NativeAtlasPilot> LoadAsync(string folder,string profile, MapCatalog? source = null,bool compactWorld=false)
     {
         var clock=Stopwatch.StartNew();var vertices=0;
-        var data=await Task.Run(()=>new[]{"world","zurich","warsaw"}.Where(id=>id=="world" || File.Exists(Path.Combine(folder,id+".gsatlas"))).Select(id=>{
+        var data=await Task.Run(async()=>{
+            var loaded=new List<Dataset>();
+            foreach(var id in new[]{"world","zurich","warsaw"}.Where(id=>id=="world" || File.Exists(Path.Combine(folder,id+".gsatlas"))))
+            {
             var path=Path.Combine(folder,id+".gsatlas");if(new FileInfo(path).Length>16*1024*1024)throw new InvalidDataException("Pilot package is too large");
-            using var input=File.OpenRead(path);using var gzip=new GZipStream(input,CompressionMode.Decompress);using var expanded=new MemoryStream();
-            var buffer=new byte[65536];int read;while((read=gzip.Read(buffer))>0){if(expanded.Length+read>64*1024*1024)throw new InvalidDataException("Pilot expanded package is too large");expanded.Write(buffer,0,read);}expanded.Position=0;
-            var package=JsonSerializer.Deserialize<Package>(expanded) ?? throw new InvalidDataException("Invalid pilot package");
-            if(package.Schema!=1 || package.Id!=id || package.Features.Length>25000 || package.Labels.Length>30000)throw new InvalidDataException("Unsupported pilot package");
-            var dataset=new Dataset{Data=package,CoverageBands=RegionalLodCoverage.Load(id,Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path))))};
+            using var input=File.OpenRead(path);using var gzip=new GZipStream(input,CompressionMode.Decompress);
+            using var expanded=new AtlasPackageStream(gzip);
             var compact=Path.Combine(AppContext.BaseDirectory,"geography","world.gsbase");
-            if(id=="world" && compactWorld && !App.LegacyGlobalFallbackForVerification && File.Exists(compact))
+            var useCompact=id=="world" && compactWorld && !App.LegacyGlobalFallbackForVerification && File.Exists(compact);
+            // Compact geometry replaces legacy feature coordinates. Deserialize only the shared metadata.
+            Package package;PackedFeature[] packedFeatures=[];
+            if(useCompact)
+            {
+                var metadata=await JsonSerializer.DeserializeAsync<PackageMetadata>(expanded).ConfigureAwait(false) ?? throw new InvalidDataException("Invalid pilot metadata");
+                package=new(metadata.Schema,metadata.Id,metadata.Coverage,[],metadata.Labels);
+            }
+            else
+            {
+                var packed=await JsonSerializer.DeserializeAsync<PackedPackage>(expanded,coordinateOptions).ConfigureAwait(false) ?? throw new InvalidDataException("Invalid pilot package");
+                packedFeatures=packed.Features;package=new(packed.Schema,packed.Id,packed.Coverage,[],packed.Labels);
+            }
+            if(package.Schema!=1 || package.Id!=id || packedFeatures.Length>25000 || package.Labels.Length>30000)throw new InvalidDataException("Unsupported pilot package");
+            var dataset=new Dataset{Data=package,CoverageBands=RegionalLodCoverage.Load(id,Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path))))};
+            if(useCompact)
             {
                 dataset.Data=package with{Schema=2,Features=[]};LoadCompactWorld(compact,dataset,ref vertices);
             }
-            else foreach(var feature in package.Features)
+            else foreach(var feature in packedFeatures)
             {
                 if(!Order.Contains(feature.Kind) || feature.Lod is not (0 or 8 or 10 or 12 or 15))throw new InvalidDataException("Invalid pilot feature");
                 using var construction=AtlasProfiling.Measure("Load.GeometryConstruction");
                 var geometry=new StreamGeometry{FillRule=FillRule.EvenOdd};using(var context=geometry.Open())foreach(var pathPoints in feature.Paths)
                 {
                     vertices+=pathPoints.Length;if(vertices>4000000)throw new InvalidDataException("Pilot vertex budget exceeded");
-                    var points=pathPoints.Select(p=>p.Length==2 && double.IsFinite(p[0]) && double.IsFinite(p[1]) && p[0]>=-.001 && p[0]<=1.001 && p[1]>=-.001 && p[1]<=1.001?new Point(p[0],p[1]):throw new InvalidDataException("Invalid pilot coordinate")).ToArray();
-                    if(points.Length<2)continue;context.BeginFigure(points[0],feature.Polygon,feature.Polygon);context.PolyLineTo(points.Skip(1).ToArray(),true,false);
+                    var points=pathPoints;
+                    if(points.Length<2)continue;context.BeginFigure(points[0],feature.Polygon,feature.Polygon);context.PolyLineTo(new ArraySegment<Point>(points,1,points.Length-1),true,false);
                 }
                 geometry.Freeze();var b=geometry.Bounds;var shape=new Shape(feature.Lod,feature.Kind,feature.Polygon,geometry,b);dataset.Shapes.Add(shape);
                 if(b.IsEmpty)continue;var x0=(int)Math.Floor(b.Left*256);var x1=(int)Math.Floor(b.Right*256);var y0=(int)Math.Floor(b.Top*256);var y1=(int)Math.Floor(b.Bottom*256);
@@ -113,8 +144,10 @@ public sealed partial class NativeAtlasPilot : IAsyncDisposable
             dataset.Levels=dataset.Shapes.Select(s=>s.Lod).Distinct().Order().ToArray();
             dataset.LabelIndex=package.Labels.GroupBy(p=>((int)Math.Floor(p.X*4096),(int)Math.Floor(p.Y*4096))).ToDictionary(g=>g.Key,g=>g.OrderBy(p=>p.MinZoom).ToArray());
             dataset.Data=dataset.Data with{Features=[]}; // The frozen geometry replaces expanded JSON coordinate arrays.
-            return dataset;
-        }).ToArray());
+            loaded.Add(dataset);
+            }
+            return loaded.ToArray();
+        });
         var darkFolder=Path.GetFullPath(Path.Combine(folder,"..","atlas-pilot-dark"));
         if (!Directory.Exists(darkFolder)) darkFolder=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../offline-maps/atlas-pilot-dark"));
         var darkMaps=await Task.Run(()=>Directory.Exists(darkFolder)?Directory.GetFiles(darkFolder,"*-dark-*.mbtiles").Order().Take(4).Select(MapPackage.Inspect).ToArray():[]);

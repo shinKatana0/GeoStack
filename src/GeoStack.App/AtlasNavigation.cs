@@ -11,8 +11,10 @@ public sealed partial class AtlasControl
     public event Action? ViewportChanged;
     public bool CanGoBack => history.Count > 0;
     public string? SelectedMediaId => selectedPath;
+    public MediaIdentity? SelectedEntryIdentity=>Items.FirstOrDefault(m=>m.Id==selectedPath)?.Identity;
+    public void ClearMediaNavigation(){history.Clear();selectedPath=null;hoveredPath=null;InvalidateVisual();}
     public MapCamera Camera => new(center.X,center.Y,World,ActualWidth,ActualHeight);
-    public void Highlight(MediaItem? item) { selectedPath=item?.Path;InvalidateVisual(); }
+    public void Highlight(MediaItem? item) { selectedPath=item?.Id;InvalidateVisual(); }
     public event Action? NavigationStarting;
     private void Remember() { if(history.Push((targetCenter,targetZoom*Math.Max(ActualWidth,850),Tiles.Catalog.Preferred,selectedPath))) NavigationStarting?.Invoke(); }
     public bool Back()
@@ -36,7 +38,7 @@ public sealed partial class AtlasControl
     public void NavigateGroup(IReadOnlyList<MediaItem> group)
     {
         if(group.Count==0) return;
-        Remember();var selection=group.FirstOrDefault(m=>m.Path==selectedPath) ?? group[0];Highlight(selection);
+        Remember();var selection=group.FirstOrDefault(m=>m.Id==selectedPath) ?? group[0];Highlight(selection);
         if(group.Count==1 || Geo.Bounds(group) is { Width:<.0001,Height:<.0001 })
         {
             var p=Geo.Project(selection.Latitude!.Value,selection.Longitude!.Value);targetCenter=new(p.X,p.Y);

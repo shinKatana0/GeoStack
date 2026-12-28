@@ -42,6 +42,11 @@ public sealed class MapManagerWindow : Window
         SetResourceReference(StyleProperty, typeof(Window)); WindowLayout.Attach(this, "MapManager");
         SourceInitialized += (_, _) => App.ApplyTheme();
         var root = new DockPanel { Margin = new(16) }; Content = root;
+        var downloadCard = new StackPanel { Margin = new(0, 0, 0, 16) };
+        var download = DialogLayout.Button("DownloadLibraryMaps", () => { if (owner is MainWindow main) new MapDownloadsWindow(main, this).ShowDialog(); Refresh(); });
+        download.HorizontalAlignment = HorizontalAlignment.Left; download.FontWeight = FontWeights.SemiBold;
+        downloadCard.Children.Add(download); downloadCard.Children.Add(DialogLayout.Text("DownloadPhotosHint"));
+        DockPanel.SetDock(downloadCard, Dock.Top); root.Children.Add(downloadCard);
         var hint = DialogLayout.Text("VisualMapsHint"); DockPanel.SetDock(hint, Dock.Top); root.Children.Add(hint);
         var close = DialogLayout.Button("Close", Close); close.IsCancel = true; close.HorizontalAlignment = HorizontalAlignment.Right;
         DockPanel.SetDock(close, Dock.Bottom); root.Children.Add(close);
@@ -64,7 +69,6 @@ public sealed class MapManagerWindow : Window
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or FormatException or ArgumentException or NotSupportedException) { status.Text = Strings.Get("MapImportFailed") + ": " + Strings.Get(ex.Message); }
             finally { actions.IsEnabled = true; }
         }));
-        actions.Children.Add(DialogLayout.Button("DownloadLibraryMaps", () => { if(owner is MainWindow main) new MapDownloadsWindow(main,this).ShowDialog(); Refresh(); }));
         var globalButton=DialogLayout.Button("GlobalAtlas",()=>{if(Owner is MainWindow main)main.OpenGlobalAtlasManager(this);});
         globalButton.IsEnabled=atlas.AtlasPilot!=null;if(App.ExperimentalGlobalAtlasEnabled)actions.Children.Add(globalButton);
         activate = DialogLayout.Button("ActivateMap", () => ActivateSelected()); actions.Children.Add(activate);

@@ -19,6 +19,14 @@ public sealed class PreviewService(string? dataDirectory = null)
     private readonly string cache = Path.Combine(dataDirectory ?? App.DataDirectory, "cache");
     private int generated;
     public const int MemoryEntryLimit = 96;
+    public const long MemoryByteBudget = 32L * 1024 * 1024;
+    public long MemoryBytes { get { lock(memory) return memory.Values.Sum(DecodedBytes); } }
+    private static long DecodedBytes(ImageSource source)
+    {
+        if(source is not BitmapSource bitmap)return 0;
+        var bytes=(long)bitmap.PixelWidth*bitmap.PixelHeight*Math.Max(4,(bitmap.Format.BitsPerPixel+7)/8);
+        return source is TransformedBitmap transformed ? Math.Max(bytes,DecodedBytes(transformed.Source)) : bytes;
+    }
     public const long DiskBudget = 256L * 1024 * 1024;
     public int MemoryEntries { get { lock (memory) return memory.Count; } }
     public static string Tool(string folder, string file)
@@ -28,13 +36,31 @@ public sealed class PreviewService(string? dataDirectory = null)
         var development = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../tools", folder, file));
         return File.Exists(development) ? development : bundled;
     }
-    public async Task<ImageSource?> GetAsync(string path, bool thumbnail = false)
+    private readonly ConcurrentDictionary<string,OriginalStatus> bindingStatuses=new(MediaItemIdComparer.Instance);
+    private readonly SemaphoreSlim bindingSlots=new(2);
+    public OriginalStatus BindingStatus(MediaItem item)=>bindingStatuses.GetValueOrDefault(item.Id,OriginalStatus.Unavailable);
+    public async Task<ImageSource?> GetAsync(MediaItem media,bool thumbnail=false,CancellationToken cancellationToken=default)
+    {
+        if(cancellationToken.IsCancellationRequested)return null;
+        if(!media.IsImported)return await GetAsync(media.Path,thumbnail);
+        try{await bindingSlots.WaitAsync(cancellationToken);}catch(OperationCanceledException){return null;}
+        try{
+        VerifiedOriginal binding;
+        try{binding=await Task.Run(()=>VerifiedOriginal.OpenAsync(media,cancellationToken),cancellationToken);}catch(OperationCanceledException){return null;}catch(Exception ex)when(ex is IOException or UnauthorizedAccessException){bindingStatuses[media.Id]=OriginalStatus.Unavailable;return null;}
+        using var lease=binding;
+        bindingStatuses[media.Id]=binding.Status;
+        if(binding.Status!=OriginalStatus.Verified)return null;
+        // The lease denies writes/deletes throughout decoder access, including external tools.
+        return await GetAsync(media.Path,thumbnail,media.Id+"|"+media.Imported!.Sha256);
+        }finally{bindingSlots.Release();}
+    }
+    public async Task<ImageSource?> GetAsync(string path, bool thumbnail = false,string? verifiedIdentity=null)
     {
         string key;
         try
         {
             var info = new FileInfo(path);
-            key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("v2|" + info.FullName + "|" + info.Length + "|" + info.LastWriteTimeUtc.Ticks + "|" + (thumbnail ? 256 : 1000))));
+            key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("v2|" + (verifiedIdentity??(info.FullName + "|" + info.Length + "|" + info.LastWriteTimeUtc.Ticks)) + "|" + (thumbnail ? 256 : 1000))));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return null; }
         lock (memory) if (memory.TryGetValue(key, out var image)) return image;
@@ -45,7 +71,7 @@ public sealed class PreviewService(string? dataDirectory = null)
             if (image != null) lock (memory)
             {
                 if (!memory.ContainsKey(key)) { memory[key] = image; order.Enqueue(key); }
-                while (order.Count > MemoryEntryLimit) memory.Remove(order.Dequeue());
+                while (order.Count > MemoryEntryLimit || memory.Values.Sum(DecodedBytes) > MemoryByteBudget) memory.Remove(order.Dequeue());
             }
             return image;
         }
@@ -117,13 +143,15 @@ public sealed class PreviewService(string? dataDirectory = null)
     private static BitmapSource Load(string path, int width, bool orient = false)
     {
         using var stream = File.OpenRead(path);
-        var image = new BitmapImage(); image.BeginInit(); image.CacheOption = BitmapCacheOption.OnLoad; image.DecodePixelWidth = width; image.StreamSource = stream; image.EndInit(); image.Freeze();
+        var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.OnDemand);
+        var frame = decoder.Frames[0];
+        var orientation = orient ? (frame.Metadata as BitmapMetadata)?.GetQuery("/app1/ifd/{ushort=274}") : null;
+        var portrait = frame.PixelHeight > frame.PixelWidth; stream.Position = 0;
+        var image = new BitmapImage(); image.BeginInit(); image.CacheOption = BitmapCacheOption.OnLoad;
+        if(portrait)image.DecodePixelHeight=width;else image.DecodePixelWidth=width; image.StreamSource = stream; image.EndInit(); image.Freeze();
         BitmapSource result = image;
         if (orient)
         {
-            stream.Position = 0;
-            var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.OnDemand);
-            var orientation = (decoder.Frames[0].Metadata as BitmapMetadata)?.GetQuery("/app1/ifd/{ushort=274}");
             var value = int.TryParse(Convert.ToString(orientation, System.Globalization.CultureInfo.InvariantCulture), out var parsed) ? parsed : 1;
             var matrix = value switch { 2 => new Matrix(-1,0,0,1,0,0), 3 => new Matrix(-1,0,0,-1,0,0), 4 => new Matrix(1,0,0,-1,0,0), 5 => new Matrix(0,1,1,0,0,0), 6 => new Matrix(0,1,-1,0,0,0), 7 => new Matrix(0,-1,-1,0,0,0), 8 => new Matrix(0,-1,1,0,0,0), _ => Matrix.Identity };
             if (!matrix.IsIdentity) { result = new TransformedBitmap(result, new MatrixTransform(matrix)); result.Freeze(); }

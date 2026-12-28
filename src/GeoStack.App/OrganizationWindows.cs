@@ -17,6 +17,7 @@ public partial class MainWindow
     private void CopyStack_Click(object sender, RoutedEventArgs e) => OpenCopy(ViewModel.Selection.ToArray());
     private void OpenCopy(MediaItem[] items)
     {
+        if (ViewModel.IsImportedSource || items.Any(m=>m.IsImported)) { ViewModel.Status=Strings.Get("CollectionReadOnly"); return; }
         if (items.Length == 0) { ShowMessage(Strings.Get("SelectMedia"), Strings.Get("CopyToLocation")); return; }
         new CopyWindow(this, items).ShowDialog();
     }
@@ -71,7 +72,7 @@ public static class DialogLayout
         panel = new DockPanel { Margin = new(20) };
         var bounds = WindowBounds.Fit(SystemParameters.WorkArea, new(width, height));
         var window = new Window { Owner = owner, Icon = owner.Icon, Title = Strings.Get(title), Width = bounds.Width, Height = bounds.Height, WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = panel };
-        WindowLayout.Attach(window, title); window.SourceInitialized += (_, _) => App.ApplyTheme(); return window;
+        WindowLayout.Attach(window, title); window.SourceInitialized += (_, _) => App.ApplyWindowTheme(window); return window;
     }
 }
 

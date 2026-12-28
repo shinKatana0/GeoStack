@@ -1,11 +1,11 @@
 {
   "DownloadLibraryMaps": [
-    "Download Detailed Maps for My Library",
-    "Скачать детальные карты для медиатеки"
+    "Download Maps for My Photos",
+    "Скачать карты для моих фотографий"
   ],
   "DownloadAllMissing": [
-    "Download All Missing Maps",
-    "Скачать недостающие карты"
+    "Download Selected Maps",
+    "Скачать выбранные карты"
   ],
   "DownloadPrivacy": [
     "Only confirmation starts network access. Requests reveal the selected geographic areas, never media, filenames or your index. Protomaps / OpenStreetMap (ODbL). Detail: zoom 10–15, Light/Dark, English/Russian where available. Download size and source freshness are unknown before acquisition. Maximum source transfer: 128 MiB per region. Cancel removes unfinished files; verified completed regions remain installed. Regional context is a separate optional approximately 320 km area at zoom 8-10; local detail remains bounded around media.",
@@ -110,5 +110,21 @@
   "DownloadLocalDetail": [
     "Local detail (zoom 10-15)",
     "Детальная карта (масштаб 10–15)"
+  ],
+  "DownloadPhotosHint": [
+    "Find missing detailed maps using GPS locations in your Media Library. Review and select areas before downloading.",
+    "Карты по GPS в медиатеке. Проверьте и выберите области перед скачиванием."
+  ],
+  "DownloadSizeUnknown": [
+    "Download size is not available in advance. Storage limits are conservative conversion budgets, not estimates. City names and administrative boundaries are managed separately in Geographic Data.",
+    "Размер загрузки заранее неизвестен. Лимит места — запас для преобразования, не оценка размера. Названия городов и границы — в разделе «Географические данные»."
+  ],
+  "DownloadConfirmSelected": [
+    "Download {0} selected map areas from Protomaps? Conversion may require up to {1:N0} MiB of storage. Original media will stay unchanged.",
+    "Скачать выбранные области ({0}) у Protomaps? Для преобразования может потребоваться до {1:N0} МиБ. Исходные файлы не изменятся."
+  ],
+  "DownloadStorageBudgetTitle": [
+    "Storage limit",
+    "Лимит места"
   ]
 }

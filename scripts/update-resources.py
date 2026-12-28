@@ -20,6 +20,7 @@ extra.update(json.loads((root/'src/GeoStack.App/Resources/MapRecoveryStrings.jso
 extra.update(json.loads((root/'src/GeoStack.App/Resources/BrowsingStrings.json').read_text(encoding='utf-8')))
 extra.update(json.loads((root/'src/GeoStack.App/Resources/ImportStrings.json').read_text(encoding='utf-8')))
 extra.update(json.loads((root/'src/GeoStack.App/Resources/DownloadStrings.json').read_text(encoding='utf-8')))
+extra.update(json.loads((root/'src/GeoStack.App/Resources/CollectionStrings.json').read_text(encoding='utf-8')))
 for filename, language in [('Strings',0),('Strings.en-US',0),('Strings.ru-RU',1)]:
     path=root/'src/GeoStack.App/Resources'/(filename+'.resx')
     doc=ET.parse(path)

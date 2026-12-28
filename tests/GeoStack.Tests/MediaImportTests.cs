@@ -77,13 +77,15 @@ public sealed class MediaImportTests
         var result=MediaInputs.Discover(new[]{folder,link},TestContext.Current.CancellationToken);Assert.Single(result.Files);Assert.Equal(2,result.Skipped);
     }
 
-    [Fact] public async Task ViewModelRejectsConcurrentImportsAndRefreshesLibraryOnce()
+    [Fact] public async Task ViewModelRejectsConcurrentImportsAndPublishesOneCompletedLibrary()
     {
         var folder=Temporary();for(var i=0;i<45;i++)File.Copy(Fixture("Generated.jpg"),Path.Combine(folder,i+".jpg"));
-        var model=new GeoStack.App.MainViewModel(Temporary());var changes=0;model.LibraryChanged+=()=>changes++;
+        var model=new GeoStack.App.MainViewModel(Temporary());var completed=0;
+        // Slow scans legitimately publish intermediate batches while IsScanning is true.
+        model.LibraryChanged+=()=>{if(!model.IsScanning)Interlocked.Increment(ref completed);};
         var running=model.ImportAsync(new[]{folder});Assert.True(model.IsScanning);
         await model.ImportAsync(new[]{Fixture("Generated.MOV")});await running;
-        Assert.Equal(45,model.Items.Count);Assert.False(model.IsScanning);Assert.Equal(1,changes);
+        Assert.Equal(45,model.Items.Count);Assert.False(model.IsScanning);Assert.Equal(1,completed);
     }
 
     [Fact] public async Task TenThousandCachedInputsDoNotLaunchMetadataExtraction()

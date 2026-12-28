@@ -17,7 +17,7 @@ import urllib.parse
 import xml.etree.ElementTree as ET
 
 CYRILLIC = re.compile('[\u0400-\u052f]')
-TEXT = {'.cs','.xaml','.csproj','.props','.targets','.json','.yaml','.yml','.xml','.ps1','.cmd','.bat','.sh','.py','.js','.ts','.config','.editorconfig','.gitignore','.gitattributes','.md','.resx','.txt','.toml','.sln','.pod'}
+TEXT = {'.kt','.kts','.gradle','.properties','.cs','.xaml','.csproj','.props','.targets','.json','.yaml','.yml','.xml','.ps1','.cmd','.bat','.sh','.py','.js','.ts','.config','.editorconfig','.gitignore','.gitattributes','.md','.resx','.txt','.toml','.sln','.pod'}
 
 
 def hash_bytes(raw):
@@ -69,6 +69,13 @@ def main():
         if name in {p['Russian'] for p in pairs}:
             approved += len(hits)
             continue
+        if re.fullmatch(r'android/app/src/main/res/values-ru/[a-z_]+\.xml', name):
+            tree = ET.fromstring(text, parser=ET.XMLParser(target=ET.TreeBuilder(insert_comments=True)))
+            for node in tree.findall('./string') + tree.findall('./plurals/item'):
+                node.text = ''
+            if tree.tag == 'resources' and not CYRILLIC.search(ET.tostring(tree, encoding='unicode')):
+                approved += len(hits)
+                continue
         if name in policy['ExternalCyrillic']:
             if hash_bytes(path.read_bytes()) == policy['ExternalCyrillic'][name]['SHA256']:
                 external += len(hits)

@@ -85,8 +85,9 @@ public static partial class GeographicCopy
     }
     public static async Task<List<CopyProposal>> Plan(IEnumerable<MediaItem> selection, ReverseGeocoder geocoder, string root, string language, string hierarchy, bool skipMissing, CancellationToken token, string unknownFolder = "Unknown Location", string? displayLanguage = null)
     {
+        var chosen=selection.ToArray();if(chosen.Any(m=>m.IsImported))throw new InvalidOperationException("Imported collections are read-only");
         var result = new List<CopyProposal>(); var reserved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var item in selection.DistinctBy(i => Path.GetFullPath(i.Path), StringComparer.OrdinalIgnoreCase))
+        foreach (var item in chosen.DistinctBy(i => Path.GetFullPath(i.Path), StringComparer.OrdinalIgnoreCase))
         {
             token.ThrowIfCancellationRequested(); var place = geocoder.Resolve(item.Latitude, item.Longitude);
             var parts = place.Hierarchy(language, hierarchy); var unknown = parts.Length == 0;

@@ -54,3 +54,30 @@ python scripts/reproduce-windows-rc4.py --inputs GeoStack-0.5.5-RC4-build-source
 ```powershell
 ./scripts/build-portable.ps1 -RC4InputsArchive GeoStack-0.5.5-RC4-build-sources.zip -RC4ReferenceArchive GeoStack-0.5.5-windows-x64.zip -OutputFolder dist/rc4-reproduction -Channel Production -SkipTests
 ```
+
+<!-- section:release-checks -->
+## Проверка выпуска
+
+До отправки проверьте историю, авторов, теги, файлы, метаданные, зависимости,
+лицензии и журналы CI. Запустите Gitleaks в режимах git и dir с полным скрытием
+значений. Разберите находки. На синтетических данных проверьте работу приложения,
+подписи, режим сборки, вложения и соответствие исходникам. Сохраните хеши и
+коммит в закрытом отчёте. Выполните `python scripts/test_verify_release.py`,
+затем `python scripts/verify_release.py ASSETS SHA256SUMS.txt` с независимым
+списком вне папки. При ошибке остановитесь. Повторите проверку для скачанных
+черновых и публичных файлов, сверьте тег и CI.
+
+<!-- section:build-storage -->
+## Место для сборки
+
+Инвентаризация показывает логические размеры. Учтите распакованные файлы, промежуточные результаты, архив и копию для проверки загрузки. Дополнительный резерв составляет 512 МиБ. Для тестов свыше 1024 МиБ явно разрешите большой объём. Проверка ZIP удаляет временные данные после успеха. Ключ --keep сохраняет их. Команда clean показывает план для одного завершённого запуска. Добавляйте --apply после проверки. Изменённые файлы, активные запуски и пакеты отката сохраняются.
+
+```text
+python scripts/release_storage.py inventory
+python scripts/release_storage.py preflight --peak-mib 4096
+python scripts/release_storage.py verify-zip --zip candidate.zip --peak-mib 768 --keep
+python scripts/release_storage.py clean --run RUN_ID
+python scripts/test_release_storage.py
+```
+
+`--large-benchmark` · `SAFE_GENERATED` · `ACTIVE` · `PROTECTED` · `UNCERTAIN`

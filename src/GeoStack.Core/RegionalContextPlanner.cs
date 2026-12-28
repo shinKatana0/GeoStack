@@ -58,6 +58,6 @@ public static class RegionalContextPlanner
             }
         }
         finally{foreach(var db in readers.Values)db.Dispose();}
-        return detail with{Areas=result};
+        return detail with{Areas=MapCoverageCoalescer.Merge(result,token)};
     }
 }

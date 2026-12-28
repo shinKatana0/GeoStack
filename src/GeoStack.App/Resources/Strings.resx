@@ -670,10 +670,10 @@
     <value>Atlas data is unavailable. Using the offline raster/world fallback.</value>
   </data>
   <data name="DownloadLibraryMaps">
-    <value>Download Detailed Maps for My Library</value>
+    <value>Download Maps for My Photos</value>
   </data>
   <data name="DownloadAllMissing">
-    <value>Download All Missing Maps</value>
+    <value>Download Selected Maps</value>
   </data>
   <data name="DownloadPrivacy">
     <value>Only confirmation starts network access. Requests reveal the selected geographic areas, never media, filenames or your index. Protomaps / OpenStreetMap (ODbL). Detail: zoom 10–15, Light/Dark, English/Russian where available. Download size and source freshness are unknown before acquisition. Maximum source transfer: 128 MiB per region. Cancel removes unfinished files; verified completed regions remain installed. Regional context is a separate optional approximately 320 km area at zoom 8-10; local detail remains bounded around media.</value>
@@ -923,5 +923,158 @@
   </data>
   <data name="SourceAbsenceConfirmed">
     <value>Source absence confirmed</value>
+  </data>
+  <data name="DownloadPhotosHint">
+    <value>Find missing detailed maps using GPS locations in your Media Library. Review and select areas before downloading.</value>
+  </data>
+  <data name="DownloadSizeUnknown">
+    <value>Download size is not available in advance. Storage limits are conservative conversion budgets, not estimates. City names and administrative boundaries are managed separately in Geographic Data.</value>
+  </data>
+  <data name="DownloadConfirmSelected">
+    <value>Download {0} selected map areas from Protomaps? Conversion may require up to {1:N0} MiB of storage. Original media will stay unchanged.</value>
+  </data>
+  <data name="DownloadStorageBudgetTitle">
+    <value>Storage limit</value>
+  </data>
+  <data name="OpenCollection">
+    <value>Open collection</value>
+  </data>
+  <data name="CollectionSources">
+    <value>Library source</value>
+  </data>
+  <data name="StandaloneLibrary">
+    <value>My local library</value>
+  </data>
+  <data name="RemoveCollection">
+    <value>Remove collection</value>
+  </data>
+  <data name="RemoveCollectionConfirm">
+    <value>Remove this imported collection? Originals, other collections and your local library will remain unchanged.</value>
+  </data>
+  <data name="CollectionReadOnly">
+    <value>Imported collections are read-only. Switch to your local library to organize files.</value>
+  </data>
+  <data name="CollectionImporting">
+    <value>Importing collection</value>
+  </data>
+  <data name="CollectionImported">
+    <value>Collection imported</value>
+  </data>
+  <data name="CollectionUnchanged">
+    <value>This snapshot is already imported</value>
+  </data>
+  <data name="CollectionRejected">
+    <value>Collection update was not activated</value>
+  </data>
+  <data name="CollectionFailed">
+    <value>Could not open collection</value>
+  </data>
+  <data name="CollectionRemoved">
+    <value>Collection removed; originals preserved</value>
+  </data>
+  <data name="CollectionCleanupPending">
+    <value>Collection committed; temporary cleanup will be retried</value>
+  </data>
+  <data name="OriginalChanged">
+    <value>Original content changed. The exported photograph cannot be verified.</value>
+  </data>
+  <data name="OriginalUnverifiable">
+    <value>No exported SHA-256 is available to verify this original.</value>
+  </data>
+  <data name="OpenVerifiedOriginal">
+    <value>Open verified original</value>
+  </data>
+  <data name="CollectionFilters">
+    <value>Filters</value>
+  </data>
+  <data name="CollectionClearAll">
+    <value>Clear all filters</value>
+  </data>
+  <data name="CollectionPeople">
+    <value>People</value>
+  </data>
+  <data name="CollectionEvents">
+    <value>Events</value>
+  </data>
+  <data name="CollectionDates">
+    <value>Dates</value>
+  </data>
+  <data name="CollectionPeopleSearch">
+    <value>Find a person</value>
+  </data>
+  <data name="CollectionEventsSearch">
+    <value>Find an event</value>
+  </data>
+  <data name="CollectionPeopleMatch">
+    <value>Match selected people</value>
+  </data>
+  <data name="CollectionPeopleAny">
+    <value>Any selected person</value>
+  </data>
+  <data name="CollectionPeopleAll">
+    <value>All selected people</value>
+  </data>
+  <data name="CollectionClearPeople">
+    <value>Clear people</value>
+  </data>
+  <data name="CollectionClearEvents">
+    <value>Clear events</value>
+  </data>
+  <data name="CollectionNoPeople">
+    <value>This collection has no named people to filter by.</value>
+  </data>
+  <data name="CollectionNoEvents">
+    <value>This collection has no named events to filter by.</value>
+  </data>
+  <data name="CollectionFacetCounts">
+    <value>Counts include the entire collection.</value>
+  </data>
+  <data name="CollectionCapturePeriod">
+    <value>Capture year or month</value>
+  </data>
+  <data name="CollectionChoosePeriod">
+    <value>Choose a year or month</value>
+  </data>
+  <data name="CollectionCaptureStart">
+    <value>From</value>
+  </data>
+  <data name="CollectionCaptureEnd">
+    <value>Through</value>
+  </data>
+  <data name="CollectionCaptureFormat">
+    <value>YYYY-MM-DD, inclusive. Either bound can be blank.</value>
+  </data>
+  <data name="CollectionApplyDates">
+    <value>Apply dates</value>
+  </data>
+  <data name="CollectionClearDates">
+    <value>Clear dates</value>
+  </data>
+  <data name="CollectionUnknownDates">
+    <value>Only unknown dates ({0:N0})</value>
+  </data>
+  <data name="CollectionInvalidDate">
+    <value>Enter a valid date as YYYY-MM-DD.</value>
+  </data>
+  <data name="CollectionInvalidInterval">
+    <value>The start must be on or before the end date.</value>
+  </data>
+  <data name="CollectionNoMatches">
+    <value>No items match these filters.</value>
+  </data>
+  <data name="CollectionNoMatchMarkers">
+    <value>Matching items have no GPS. They are available in the library.</value>
+  </data>
+  <data name="CollectionFilterCount">
+    <value>{0:N0} of {1:N0} items · {2:N0} with GPS · {3:N0} without GPS</value>
+  </data>
+  <data name="CollectionFiltersResetForUpdate">
+    <value>Filters cleared for the new revision</value>
+  </data>
+  <data name="CollectionPreviousOriginal">
+    <value>Previous</value>
+  </data>
+  <data name="CollectionNextOriginal">
+    <value>Next</value>
   </data>
 </root>

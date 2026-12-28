@@ -2,6 +2,11 @@ English | [Russian](CHANGELOG.ru.md)
 
 # Changelog
 
+<!-- section:next -->
+## 0.5.6
+
+Open Sorta reference collections on Windows. This version also improves memory use and planning for detailed map downloads. Back up the portable folder before upgrading. Android portable collections require a separate test build.
+
 <!-- section:version -->
 ## 0.5.5
 

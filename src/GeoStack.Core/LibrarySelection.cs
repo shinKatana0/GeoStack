@@ -5,7 +5,7 @@ namespace GeoStack.Core;
 /// <summary>Catalog identities survive sorting, filtering and virtualized page replacement.</summary>
 public sealed class LibrarySelection
 {
-    private readonly HashSet<string> ids = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> ids = new(MediaItemIdComparer.Instance);
     private string? anchor;
     public IReadOnlySet<string> Ids => ids;
     public void Clear() { ids.Clear(); anchor=null; }
@@ -14,12 +14,12 @@ public sealed class LibrarySelection
     public void All(IEnumerable<string> ordered) { ids.UnionWith(ordered); }
     public void Click(string id,IReadOnlyList<string> ordered,bool control,bool shift)
     {
-        var end=ordered.ToList().FindIndex(x=>string.Equals(x,id,StringComparison.OrdinalIgnoreCase));
-        var start=anchor==null?-1:ordered.ToList().FindIndex(x=>string.Equals(x,anchor,StringComparison.OrdinalIgnoreCase));
+        var end=ordered.ToList().FindIndex(x=>MediaItemIdComparer.Instance.Equals(x,id));
+        var start=anchor==null?-1:ordered.ToList().FindIndex(x=>MediaItemIdComparer.Instance.Equals(x,anchor));
         if(shift && start>=0 && end>=0) { if(!control)ids.Clear();foreach(var item in ordered.Skip(Math.Min(start,end)).Take(Math.Abs(end-start)+1))ids.Add(item); }
         else { if(!control)ids.Clear();if(control && ids.Contains(id))ids.Remove(id);else ids.Add(id);anchor=id; }
     }
-    public IReadOnlyList<MediaItem> Resolve(IEnumerable<MediaItem> catalog) => catalog.Where(m=>ids.Contains(m.Path)).ToArray();
+    public IReadOnlyList<MediaItem> Resolve(IEnumerable<MediaItem> catalog) => catalog.Where(m=>ids.Contains(m.Id)).ToArray();
 }
 
 public enum LibraryGpsFilter { All, WithGps, WithoutGps }

@@ -15,8 +15,11 @@ internal sealed class MapDownloadsWindow : Window
     {
         public MapDownloadArea Area=>area;
         public bool Completed {get;set;}
-        public bool Selected {get;set;}=!area.Installed && area.Supported && !area.Isolated;
-        public string Name=>Strings.Get(area.IsContext?"DownloadRegionalContext":"DownloadLocalDetail")+" · "+(area.Place==null?"":Strings.Get("DownloadAreaNear")+" "+area.Place.Display(App.Settings.Language)+" · ")+area.CoordinateLabel;
+        private bool selected=!area.Installed && area.Supported && !area.Isolated;
+        public event Action? SelectionChanged;
+        public bool Selected {get=>selected;set{if(selected==value)return;selected=value;SelectionChanged?.Invoke();}}
+        public string Name=>Strings.Get(area.IsContext?"DownloadRegionalContext":"DownloadLocalDetail")+" \u00b7 "+(area.Place==null?"":Strings.Get("DownloadAreaNear")+" "+string.Join(", ",(area.Places.Count>0?area.Places: new[]{area.Place}).Select(p=>p!.Display(App.Settings.Language)).Distinct())+" \u00b7 ")+area.CoordinateLabel;
+        public bool CanSelect=>!area.Installed && !Completed && area.Supported;
         public int Count=>area.MediaCount;
         public string Coverage=>area.Coverage;
         public string Storage=>area.Installed?Strings.Get("DownloadInstalled"):string.Format(Strings.Get("DownloadStorageBound"),area.MaximumInstalledBytes/1048576d);
@@ -27,9 +30,17 @@ internal sealed class MapDownloadsWindow : Window
     private readonly ProgressBar progressBar=new(){Height=4,Maximum=1,IsIndeterminate=true,Margin=new(0,6,0,6)};
     private readonly DataGrid grid=new(){AutoGenerateColumns=false,CanUserAddRows=false,SelectionMode=DataGridSelectionMode.Single,EnableRowVirtualization=true};
     private readonly Button confirm;
-    private readonly CancellationTokenSource cancellation=new();
+    private CancellationTokenSource cancellation=new();
     private bool running;
+    private string planSummary="";
+    private void RefreshSelectionSummary()
+    {
+        if(running)return;
+        confirm.IsEnabled=Rows.Any(r=>r.Selected && r.CanSelect);
+        status.Text=planSummary+Environment.NewLine+Strings.Get("DownloadProvider")+Environment.NewLine+string.Format(Strings.Get("DownloadStorageBound"),Rows.Where(r=>r.Selected && r.CanSelect).Sum(r=>r.Area.MaximumInstalledBytes)/1048576d)+Environment.NewLine+Strings.Get("DownloadSizeUnknown");
+    }
     internal IReadOnlyList<Row> Rows {get;private set;}=[];
+    internal (bool Enabled,string Summary) SelectionSnapshot=>(confirm.IsEnabled,status.Text);
     internal MapDownloadsWindow(MainWindow main,Window owner)
     {
         this.main=main;Owner=owner;Icon=owner.Icon;Title=Strings.Get("DownloadLibraryMaps");Width=1020;Height=700;SetResourceReference(StyleProperty,typeof(Window));WindowLayout.Attach(this,"MapManager");
@@ -40,8 +51,11 @@ internal sealed class MapDownloadsWindow : Window
         footer.Children.Add(new ScrollViewer{Content=status,MaxHeight=120,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});var buttons=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right};footer.Children.Add(buttons);
         confirm=DialogLayout.Button("DownloadAllMissing",async()=>await DownloadSelected());confirm.IsEnabled=false;buttons.Children.Add(confirm);
         buttons.Children.Add(DialogLayout.Button("DownloadCancel",()=>{cancellation.Cancel();if(!running)Close();}));
-        grid.Columns.Add(new DataGridCheckBoxColumn{Header=Strings.Get("DownloadSelect"),Binding=new Binding("Selected"),Width=70});
-        foreach(var pair in new[]{("Name","Name",2d),("Count","Count",.5),("Coverage","Coverage",2d),("Status","State",1.5),("Bytes","Storage",1.2)})
+        buttons.Children.Add(DialogLayout.Button("ShowMapCoverage", InspectCoverage));
+        var selectable = new Style(typeof(CheckBox));
+        selectable.Setters.Add(new Setter(UIElement.IsEnabledProperty, new Binding("CanSelect")));
+        grid.Columns.Add(new DataGridCheckBoxColumn{Header=Strings.Get("DownloadSelect"),Binding=new Binding("Selected"){UpdateSourceTrigger=UpdateSourceTrigger.PropertyChanged},Width=70,ElementStyle=selectable,EditingElementStyle=selectable});
+        foreach(var pair in new[]{("Name","Name",2d),("Files","Count",.5),("Status","State",1.5),("DownloadStorageBudgetTitle","Storage",1.2)})
         {
             var text=new Style(typeof(TextBlock));text.Setters.Add(new Setter(TextBlock.TextWrappingProperty,TextWrapping.Wrap));text.Setters.Add(new Setter(ToolTipProperty,new Binding(pair.Item2)));
             grid.Columns.Add(new DataGridTextColumn{Header=Strings.Get(pair.Item1),Binding=new Binding(pair.Item2),Width=new(pair.Item3,DataGridLengthUnitType.Star),IsReadOnly=true,ElementStyle=text});
@@ -49,26 +63,44 @@ internal sealed class MapDownloadsWindow : Window
         root.Children.Add(grid);Closing+=(_,e)=>{if(running){e.Cancel=true;cancellation.Cancel();}};Closed+=(_,_)=>cancellation.Dispose();
         Loaded+=async(_,_)=>await Analyze();
     }
+    private void ResetCancellation()
+    {
+        if (!cancellation.IsCancellationRequested) return;
+        cancellation.Dispose(); cancellation = new();
+    }
+    private void InspectCoverage()
+    {
+        if (running || grid.SelectedItem is not Row row) return;
+        var area = row.Area; var a = Geo.Project(area.North, area.West); var b = Geo.Project(area.South, area.East);
+        var width = Math.Abs(Geo.WrappedDelta(b.X-a.X)); var height = Math.Abs(b.Y-a.Y);
+        var center = Geo.Unproject(a.X+Geo.WrappedDelta(b.X-a.X)/2,(a.Y+b.Y)/2);
+        var zoom = Math.Clamp(Math.Log2(Math.Min(Math.Max(300,main.Atlas.ActualWidth)/(256*Math.Max(width,.00001)),Math.Max(200,main.Atlas.ActualHeight)/(256*Math.Max(height,.00001))))-.5,2,15);
+        main.Atlas.SetComparisonCamera(center.Latitude,center.Longitude,(int)Math.Floor(zoom));
+        Close(); Owner.Close();
+    }
     private static string Failure(Exception ex)=>Strings.Get(ex.Message is "DownloadDiskSpace" or "DownloadSourceMissing" or "DownloadUnsupported"?ex.Message:ex is System.Net.Http.HttpRequestException?"DownloadFailureNetwork":ex is InvalidDataException or System.Text.Json.JsonException or FormatException or OverflowException?"DownloadFailureData":ex is IOException or UnauthorizedAccessException?"DownloadFailureStorage":"DownloadFailed");
     internal async Task Analyze()
     {
-        running=true;status.Text=Strings.Get("DownloadAnalyzing");
+        ResetCancellation();running=true;status.Text=Strings.Get("DownloadAnalyzing");
         try
         {
             var items=main.ViewModel.Items.ToArray();var maps=main.Atlas.Tiles.Catalog.Packages.ToArray();
             var plan=await Task.Run(()=>RegionalContextPlanner.Extend(LibraryMapPlanner.Build(items,maps,App.LocationResolver.Resolve,cancellation.Token,validateTile:MapProbe.CanDecode),maps,cancellation.Token,MapProbe.CanDecode));
-            Rows=plan.Areas.Select(a=>new Row(a)).ToArray();grid.ItemsSource=Rows;confirm.IsEnabled=Rows.Any(r=>!r.Area.Installed && r.Area.Supported);
-            status.Text=string.Format(Strings.Get("DownloadPlanSummary"),Rows.Count,plan.WithoutGps,plan.IsolatedLocations,plan.UnavailablePackages)+Environment.NewLine+Strings.Get("DownloadProvider")+Environment.NewLine+string.Format(Strings.Get("DownloadStorageBound"),Rows.Where(r=>r.Selected).Sum(r=>r.Area.MaximumInstalledBytes)/1048576d)+Environment.NewLine+Path.Combine(App.DataDirectory,"Maps","Library");
+            Rows=plan.Areas.Select(a=>new Row(a)).ToArray();grid.ItemsSource=Rows;
+            foreach(var row in Rows)row.SelectionChanged+=RefreshSelectionSummary;
+            planSummary=string.Format(Strings.Get("DownloadPlanSummary"),Rows.Count,plan.WithoutGps,plan.IsolatedLocations,plan.UnavailablePackages);
+            running=false;RefreshSelectionSummary();
         }
         catch(OperationCanceledException){status.Text=Strings.Get("Cancelled");}
         catch(Exception ex) when(ex is IOException or InvalidDataException or System.Text.Json.JsonException or UnauthorizedAccessException or ArgumentException){status.Text=Failure(ex);}
         finally{running=false;progressBar.IsIndeterminate=false;}
     }
-    internal async Task DownloadSelected()
+    internal async Task DownloadSelected(bool requireConfirmation=true)
     {
         grid.CommitEdit(DataGridEditingUnit.Cell,true);grid.CommitEdit(DataGridEditingUnit.Row,true);
         var selected=Rows.Where(r=>r.Selected && !r.Completed && !r.Area.Installed && r.Area.Supported).ToArray();if(selected.Length==0){status.Text=Strings.Get("DownloadSelectArea");return;}
-        if(selected.Sum(r=>r.Area.MaximumInstalledBytes)>1024L*1024*1024 && MessageBox.Show(this,Strings.Get("DownloadLargeWarning"),Title,MessageBoxButton.OKCancel,MessageBoxImage.Warning)!=MessageBoxResult.OK)return;
+        if(requireConfirmation && MessageBox.Show(this,string.Format(Strings.Get("DownloadConfirmSelected"),selected.Length,selected.Sum(r=>r.Area.MaximumInstalledBytes)/1048576d),Title,MessageBoxButton.OKCancel,MessageBoxImage.Information)!=MessageBoxResult.OK)return;
+        ResetCancellation();
         running=true;progressBar.IsIndeterminate=false;progressBar.Value=0;confirm.IsEnabled=false;grid.IsEnabled=false;var done=0;var failed=0;var failures=new List<string>();
         try
         {
@@ -88,8 +120,8 @@ internal sealed class MapDownloadsWindow : Window
             }
             status.Text=string.Format(Strings.Get("DownloadComplete"),done,failed)+Environment.NewLine+string.Join(Environment.NewLine,failures.Take(8));
         }
-        catch(OperationCanceledException){status.Text=Strings.Get("Cancelled")+" · "+done;}
+        catch(OperationCanceledException){status.Text=Strings.Get("Cancelled")+" / "+done;}
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Net.Http.HttpRequestException or System.Text.Json.JsonException or FormatException or OverflowException){status.Text=Failure(ex);}
-        finally{running=false;grid.IsEnabled=true;confirm.IsEnabled=!cancellation.IsCancellationRequested && Rows.Any(r=>!r.Completed && !r.Area.Installed && r.Area.Supported); }
+        finally{running=false;grid.IsEnabled=true;confirm.IsEnabled=Rows.Any(r=>!r.Completed && !r.Area.Installed && r.Area.Supported); }
     }
 }

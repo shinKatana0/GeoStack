@@ -54,3 +54,30 @@ python scripts/reproduce-windows-rc4.py --inputs GeoStack-0.5.5-RC4-build-source
 ```powershell
 ./scripts/build-portable.ps1 -RC4InputsArchive GeoStack-0.5.5-RC4-build-sources.zip -RC4ReferenceArchive GeoStack-0.5.5-windows-x64.zip -OutputFolder dist/rc4-reproduction -Channel Production -SkipTests
 ```
+
+<!-- section:release-checks -->
+## Release checks
+
+Before pushing, review reachable history, authors, tags, files, media metadata,
+dependencies, licenses and CI logs. Run Gitleaks in git and dir modes with full
+redaction and review all findings. Test on synthetic data. Check signing, release
+mode, nested payloads, notices and source correspondence. Record the reviewed
+commit and hashes privately. Run `python scripts/test_verify_release.py`, then
+`python scripts/verify_release.py ASSETS SHA256SUMS.txt` with an independent
+manifest outside the folder. Stop on failure. Repeat on separate draft and public
+downloads and verify the tag and CI result.
+
+<!-- section:build-storage -->
+## Build storage
+
+Inventory reports logical bytes. Estimate peak space from the expanded payload, build intermediates and compressed output. Allow another copy for download checks. The preflight reserves an additional 512 MiB. Only use the large benchmark flag for deliberate tests above 1024 MiB. ZIP checks stream to random scratch names and clean up on success. Use --keep for temporary staging. The clean command previews one completed run. Add --apply only after reviewing it. Changed files, active runs and rollback packages stay untouched.
+
+```text
+python scripts/release_storage.py inventory
+python scripts/release_storage.py preflight --peak-mib 4096
+python scripts/release_storage.py verify-zip --zip candidate.zip --peak-mib 768 --keep
+python scripts/release_storage.py clean --run RUN_ID
+python scripts/test_release_storage.py
+```
+
+`--large-benchmark` · `SAFE_GENERATED` · `ACTIVE` · `PROTECTED` · `UNCERTAIN`

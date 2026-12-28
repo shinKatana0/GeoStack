@@ -23,6 +23,11 @@ jobs:
           python-version: '3.12'
       - name: Check language, bilingual documentation, links and privacy rules
         run: python scripts/check-public-tree.py --root . --report .local/public-audit.json
+      - name: Test release verification
+        run: |
+          python scripts/test_verify_release.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python scripts/test_release_storage.py
       - name: Scan source with pinned Gitleaks
         shell: pwsh
         run: |

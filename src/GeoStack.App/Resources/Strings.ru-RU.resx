@@ -670,10 +670,10 @@
     <value>Данные атласа недоступны. Используется резервная автономная карта.</value>
   </data>
   <data name="DownloadLibraryMaps">
-    <value>Скачать детальные карты для медиатеки</value>
+    <value>Скачать карты для моих фотографий</value>
   </data>
   <data name="DownloadAllMissing">
-    <value>Скачать недостающие карты</value>
+    <value>Скачать выбранные карты</value>
   </data>
   <data name="DownloadPrivacy">
     <value>Сеть используется только после подтверждения. Запросы раскрывают выбранные области, но не медиа, имена файлов или индекс. Protomaps / OpenStreetMap (ODbL). Масштабы 10–15, светлая/тёмная темы, английские/русские названия при наличии. Размер загрузки и дата данных до загрузки неизвестны. Не более 128 МиБ исходных данных на область. При отмене незавершённые файлы удаляются; готовые карты сохраняются. Региональный обзор — отдельная необязательная область около 320 км в масштабе 8–10; детальная карта ограничена местами съёмки.</value>
@@ -923,5 +923,158 @@
   </data>
   <data name="SourceAbsenceConfirmed">
     <value>Отсутствие исходного файла подтверждено</value>
+  </data>
+  <data name="DownloadPhotosHint">
+    <value>Карты по GPS в медиатеке. Проверьте и выберите области перед скачиванием.</value>
+  </data>
+  <data name="DownloadSizeUnknown">
+    <value>Размер загрузки заранее неизвестен. Лимит места — запас для преобразования, не оценка размера. Названия городов и границы — в разделе «Географические данные».</value>
+  </data>
+  <data name="DownloadConfirmSelected">
+    <value>Скачать выбранные области ({0}) у Protomaps? Для преобразования может потребоваться до {1:N0} МиБ. Исходные файлы не изменятся.</value>
+  </data>
+  <data name="DownloadStorageBudgetTitle">
+    <value>Лимит места</value>
+  </data>
+  <data name="OpenCollection">
+    <value>Открыть коллекцию</value>
+  </data>
+  <data name="CollectionSources">
+    <value>Источник медиатеки</value>
+  </data>
+  <data name="StandaloneLibrary">
+    <value>Моя локальная медиатека</value>
+  </data>
+  <data name="RemoveCollection">
+    <value>Убрать коллекцию</value>
+  </data>
+  <data name="RemoveCollectionConfirm">
+    <value>Убрать импортированную коллекцию? Оригиналы, другие коллекции и локальная медиатека останутся без изменений.</value>
+  </data>
+  <data name="CollectionReadOnly">
+    <value>Импортированные коллекции доступны только для просмотра. Для организации файлов выберите локальную медиатеку.</value>
+  </data>
+  <data name="CollectionImporting">
+    <value>Импорт коллекции</value>
+  </data>
+  <data name="CollectionImported">
+    <value>Коллекция импортирована</value>
+  </data>
+  <data name="CollectionUnchanged">
+    <value>Этот снимок коллекции уже импортирован</value>
+  </data>
+  <data name="CollectionRejected">
+    <value>Обновление коллекции не активировано</value>
+  </data>
+  <data name="CollectionFailed">
+    <value>Не удалось открыть коллекцию</value>
+  </data>
+  <data name="CollectionRemoved">
+    <value>Коллекция убрана, оригиналы сохранены</value>
+  </data>
+  <data name="CollectionCleanupPending">
+    <value>Коллекция сохранена; очистка временных данных будет повторена</value>
+  </data>
+  <data name="OriginalChanged">
+    <value>Содержимое оригинала изменилось. Экспортированная фотография не подтверждена.</value>
+  </data>
+  <data name="OriginalUnverifiable">
+    <value>Нет экспортированной SHA-256 для проверки оригинала.</value>
+  </data>
+  <data name="OpenVerifiedOriginal">
+    <value>Открыть проверенный оригинал</value>
+  </data>
+  <data name="CollectionFilters">
+    <value>Фильтры</value>
+  </data>
+  <data name="CollectionClearAll">
+    <value>Сбросить фильтры</value>
+  </data>
+  <data name="CollectionPeople">
+    <value>Люди</value>
+  </data>
+  <data name="CollectionEvents">
+    <value>События</value>
+  </data>
+  <data name="CollectionDates">
+    <value>Даты</value>
+  </data>
+  <data name="CollectionPeopleSearch">
+    <value>Найти человека</value>
+  </data>
+  <data name="CollectionEventsSearch">
+    <value>Найти событие</value>
+  </data>
+  <data name="CollectionPeopleMatch">
+    <value>Совпадение по выбранным людям</value>
+  </data>
+  <data name="CollectionPeopleAny">
+    <value>Любой из выбранных</value>
+  </data>
+  <data name="CollectionPeopleAll">
+    <value>Все выбранные</value>
+  </data>
+  <data name="CollectionClearPeople">
+    <value>Сбросить выбор людей</value>
+  </data>
+  <data name="CollectionClearEvents">
+    <value>Сбросить выбор событий</value>
+  </data>
+  <data name="CollectionNoPeople">
+    <value>В коллекции нет людей с именами для фильтрации.</value>
+  </data>
+  <data name="CollectionNoEvents">
+    <value>В коллекции нет событий с названиями для фильтрации.</value>
+  </data>
+  <data name="CollectionFacetCounts">
+    <value>Количество указано для всей коллекции.</value>
+  </data>
+  <data name="CollectionCapturePeriod">
+    <value>Год или месяц съёмки</value>
+  </data>
+  <data name="CollectionChoosePeriod">
+    <value>Выберите год или месяц</value>
+  </data>
+  <data name="CollectionCaptureStart">
+    <value>С</value>
+  </data>
+  <data name="CollectionCaptureEnd">
+    <value>По</value>
+  </data>
+  <data name="CollectionCaptureFormat">
+    <value>ГГГГ-ММ-ДД, включительно. Любую границу можно оставить пустой.</value>
+  </data>
+  <data name="CollectionApplyDates">
+    <value>Применить даты</value>
+  </data>
+  <data name="CollectionClearDates">
+    <value>Сбросить даты</value>
+  </data>
+  <data name="CollectionUnknownDates">
+    <value>Только без даты ({0:N0})</value>
+  </data>
+  <data name="CollectionInvalidDate">
+    <value>Введите действительную дату в формате ГГГГ-ММ-ДД.</value>
+  </data>
+  <data name="CollectionInvalidInterval">
+    <value>Начальная дата должна быть не позже конечной.</value>
+  </data>
+  <data name="CollectionNoMatches">
+    <value>Нет элементов, подходящих под фильтры.</value>
+  </data>
+  <data name="CollectionNoMatchMarkers">
+    <value>У найденных элементов нет GPS. Их можно просмотреть в медиатеке.</value>
+  </data>
+  <data name="CollectionFilterCount">
+    <value>{0:N0} из {1:N0} файлов · {2:N0} с GPS · {3:N0} без GPS</value>
+  </data>
+  <data name="CollectionFiltersResetForUpdate">
+    <value>Фильтры сброшены для новой версии</value>
+  </data>
+  <data name="CollectionPreviousOriginal">
+    <value>Предыдущий</value>
+  </data>
+  <data name="CollectionNextOriginal">
+    <value>Следующий</value>
   </data>
 </root>

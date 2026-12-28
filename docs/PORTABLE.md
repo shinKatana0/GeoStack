@@ -5,7 +5,7 @@ English | [Russian](PORTABLE.ru.md)
 <!-- section:scope -->
 ## Source-only status
 
-No public executable ZIP is approved. These instructions describe a locally built or separately approved Windows 11 x64 portable package, not an available download. Native media tools are not in this source tree; see [BUILD](../BUILD.md).
+Download the portable Windows 11 x64 package from [Releases](https://github.com/shinKatana0/GeoStack/releases/latest). For build instructions see [BUILD](../BUILD.md).
 
 <!-- section:usage -->
 ## Use and preserve data

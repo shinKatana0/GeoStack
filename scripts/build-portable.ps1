@@ -1,7 +1,9 @@
 # Copyright 2026 shinKatana0
 # SPDX-License-Identifier: Apache-2.0
-param([switch]$SkipTests,[string]$OutputFolder='dist/GeoStack-portable-win-x64',[switch]$KeepUnacceptedCandidate,[ValidateSet('Preview','Production')][string]$Channel='Preview',[string]$MediaToolsDirectory='tools',[string]$RC4InputsArchive,[string]$RC4ReferenceArchive)
+param([switch]$SkipTests,[string]$OutputFolder='dist/GeoStack-portable-win-x64',[switch]$KeepUnacceptedCandidate,[ValidateSet('Preview','Production')][string]$Channel='Preview',[string]$MediaToolsDirectory='tools',[string]$RC4InputsArchive,[string]$RC4ReferenceArchive,[string]$ReleaseTemplateDirectory)
 . "$PSScriptRoot/environment.ps1"
+python "$PSScriptRoot/release_storage.py" preflight --peak-mib 2048
+if ($LASTEXITCODE) { throw 'Portable build storage preflight failed' }
 if($RC4InputsArchive -or $RC4ReferenceArchive){
     if(!$RC4InputsArchive -or !$RC4ReferenceArchive -or $Channel -ne 'Production'){throw 'RC4 reproduction requires both pinned archives and Production channel'}
     python "$PSScriptRoot/assemble-windows-rc4.py" --inputs $RC4InputsArchive --reference $RC4ReferenceArchive --output (Join-Path $repo $OutputFolder)
@@ -54,6 +56,7 @@ Copy-Item "$mediaTools/FFmpeg/ffmpeg.exe" "$destination/tools/FFmpeg/ffmpeg.exe"
 & "$mediaTools/FFmpeg/ffmpeg.exe" -version 2>&1 | Out-File "$destination/tools/FFmpeg/build-info.txt" -Encoding utf8
 # Ship user guidance, not engineering screenshots, traces, test reports or development fixtures.
 Copy-Item "$repo/docs/PORTABLE_README.md" "$destination/README.md" -Force
+Get-Content "$repo/docs/PORTABLE_README.ru.md" -Raw -Encoding UTF8 | Add-Content "$destination/README.md" -Encoding UTF8
 Copy-Item "$repo/THIRD_PARTY_NOTICES.md" "$destination/THIRD_PARTY_NOTICES.md" -Force
 Copy-Item "$repo/LICENSE" "$destination/LICENSE" -Force
 foreach ($guide in @('PORTABLE.md','OFFLINE_MAPS.md','GEOGRAPHIC_ORGANIZATION.md','GEOGRAPHIC_DATASETS.md','MAP_SOURCES_AND_LICENSES.md','REDISTRIBUTION_STATUS.md','SMART_MAP_DOWNLOADS.md','MAP_DOWNLOAD_PROVIDERS.md')) {
@@ -70,6 +73,20 @@ Get-ChildItem $runtimePackage -File | Where-Object Name -Match 'LICENSE|THIRD-PA
 $desktopPackage = Join-Path $env:NUGET_PACKAGES 'microsoft.windowsdesktop.app.runtime.win-x64/10.0.14'
 Get-ChildItem $desktopPackage -File | Where-Object Name -Match 'LICENSE|THIRD-PARTY' | ForEach-Object { Copy-Item $_.FullName (Join-Path "$destination/licenses" ('WindowsDesktop-' + $_.Name)) -Force }
 Get-FileHash "$destination/tools/ExifTool/ExifTool.exe", "$destination/tools/FFmpeg/ffmpeg.exe", "$destination/geography/*.geojson" | Select-Object @{n='File';e={ $_.Path.Substring($destination.Length + 1) }},Hash | ConvertTo-Json | Set-Content "$destination/dependencies.json" -Encoding utf8
+if($ReleaseTemplateDirectory){
+    $template=[IO.Path]::GetFullPath((Join-Path $repo $ReleaseTemplateDirectory))
+    if(!$template.StartsWith($repo.TrimEnd('\')+'\',[StringComparison]::OrdinalIgnoreCase) -or !(Test-Path "$template/compliance/tools.lock.json")){throw 'Released compliance template must be explicitly staged inside this checkout'}
+    Copy-Item "$mediaTools/FFmpeg/build-info.txt" "$destination/tools/FFmpeg/build-info.txt" -Force
+    $expected=@(Get-ChildItem "$template/tools" -File -Recurse | ForEach-Object {[pscustomobject]@{Path=$_.FullName.Substring($template.Length+1);Hash=(Get-FileHash $_.FullName).Hash}})
+    foreach($entry in $expected){$current=Join-Path $destination $entry.Path;if(!(Test-Path $current) -or (Get-FileHash $current).Hash -ne $entry.Hash){throw 'Media tool differs from cleared release template'}}
+    Copy-Item "$template/licenses/*" "$destination/licenses" -Recurse -Force
+    Copy-Item "$template/compliance" "$destination/compliance" -Recurse
+    Copy-Item "$repo/release/windows056/RELEASE_NOTES.*.md" "$destination/compliance" -Force
+    Copy-Item "$template/NOTICE","$template/THIRD_PARTY_NOTICES.md","$template/tool-inventory.json" $destination -Force
+    Copy-Item "$repo/docs/WINDOWS_056.md","$repo/docs/WINDOWS_056.ru.md" "$destination/docs" -Force
+    # The unchanged third-party source archives stay publicly accessible with release 0.5.5.
+    Copy-Item "$repo/release/windows056/SOURCE_ACCESS.md" "$destination/compliance/SOURCE_ACCESS.md" -Force
+}
 $testFailure=$null
 if (!$SkipTests) {
     $previousExecutable = $env:GEOSTACK_EXE
@@ -90,6 +107,12 @@ try{
 }finally{$ErrorActionPreference=$savedPreference}
 if($commitExit -ne 0 -or $statusExit -ne 0){throw 'Cannot record source provenance'}
 $binaryHashes=Get-FileHash "$destination/GeoStack.exe","$destination/GeoStack.dll","$destination/GeoStack.Core.dll" | Select-Object @{n='File';e={Split-Path $_.Path -Leaf}},Hash
+if ($Channel -eq 'Production') {
+    $productVersion = (Get-Item (Join-Path $destination 'GeoStack.exe')).VersionInfo.ProductVersion
+    if (!$sourceCommit -or !$productVersion.EndsWith("+$sourceCommit", [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Published executable does not match the current source commit'
+    }
+}
 [pscustomobject]@{SourceCommit=$sourceCommit;ProductVersion=(Get-Item (Join-Path $destination "GeoStack.exe")).VersionInfo.ProductVersion;Channel=$Channel;TrackedChangesPresent=[bool]$sourceStatus;TestExecution=$testStatus;Accepted=$false;Scope='Candidate provenance is not owner or performance acceptance';CacheCleanupSourceSHA256=(Get-FileHash "$repo/src/GeoStack.App/AtlasControl.cs").Hash;Binaries=$binaryHashes}|ConvertTo-Json -Depth 5|Set-Content "$destination/build-provenance.json" -Encoding utf8
 if($testFailure){'NOT ACCEPTED: source published, but test execution failed or was blocked. See repository-side build logs. Do not treat compilation or historical tests as current runtime validation.'|Set-Content "$destination/CANDIDATE-NOT-ACCEPTED.txt" -Encoding utf8}
 $size = (Get-ChildItem $destination -Recurse -File | Measure-Object Length -Sum).Sum

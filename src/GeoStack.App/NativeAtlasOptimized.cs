@@ -18,7 +18,7 @@ public sealed partial class NativeAtlasPilot
     private readonly Dictionary<Dataset,((int,int,int,int) Key,Place[] Places)> labelQueries=[];
     public long LabelCacheHits { get; private set; }
     public long LabelCacheMisses { get; private set; }
-    internal object ResourceSnapshot()=>new{Geometry=FeatureCount,CoverageMasks=datasets.Sum(d=>d.CoverageBands.Count),Vertices=VertexCount,FormattedLabels=optimizedText.Count,LabelQueryWindows=labelQueries.Count,LightPens=lightStyle.Pens.Count,DarkPens=darkStyle.Pens.Count,LabelCacheHits,LabelCacheMisses,Global=GlobalAtlas?.Snapshot(),UrbanRoads=UrbanRoads?.Snapshot(),Raster=cityTiles.ResourceSnapshot()};
+    internal object ResourceSnapshot()=>new{Geometry=FeatureCount,DecodedWorldGeometry=datasets.Sum(d=>d.WorldGeometry?.Count??0),PackedWorldBytes=datasets.Sum(d=>d.WorldGeometry==null?0:d.Shapes.Sum(s=>(long)s.Coordinates.Length*4)),CoverageMasks=datasets.Sum(d=>d.CoverageBands.Count),Vertices=VertexCount,FormattedLabels=optimizedText.Count,LabelQueryWindows=labelQueries.Count,LightPens=lightStyle.Pens.Count,DarkPens=darkStyle.Pens.Count,LabelCacheHits,LabelCacheMisses,Global=GlobalAtlas?.Snapshot(),UrbanRoads=UrbanRoads?.Snapshot(),Raster=cityTiles.ResourceSnapshot()};
     private sealed class Style(bool dark)
     {
         public readonly Dictionary<string,Brush> Brushes=new(){["ocean"]=Color(dark?"#152B38":"#A9D6E5"),["land"]=Color(dark?"#24343A":"#F6F2E8"),["urban"]=Color(dark?"#303F42":"#E9E4DA"),["park"]=Color(dark?"#2C4C3D":"#DCE8C9"),["water"]=Color(dark?"#152B38":"#A9D6E5"),["river"]=Color(dark?"#152B38":"#A9D6E5"),["region"]=Color(dark?"#6C6279":"#BDABC7"),["boundary"]=Color(dark?"#8D7D9B":"#BDABC7"),["rail"]=Color(dark?"#717278":"#B1A7AB"),["building"]=Color(dark?"#435159":"#D4CDC1"),["road-major"]=Color(dark?"#BBA76F":"#EFD18B"),["road-secondary"]=Color(dark?"#9C946F":"#F0D9A0"),["road-local"]=Color(dark?"#7A8E95":"#FFFFFF")};
@@ -60,6 +60,12 @@ public sealed partial class NativeAtlasPilot
         return Select(dark)??Select(false);
     }
     public void Draw(DrawingContext dc,double world,double width,double height,Point center,bool dark,bool interacting,Action invalidate)
+    {
+        foreach(var dataset in datasets)dataset.WorldGeometry?.BeginFrame();
+        try{DrawCore(dc,world,width,height,center,dark,interacting,invalidate);}
+        finally{foreach(var dataset in datasets)dataset.WorldGeometry?.EndFrame();}
+    }
+    private void DrawCore(DrawingContext dc,double world,double width,double height,Point center,bool dark,bool interacting,Action invalidate)
     {
         if(!UseOptimizedRendering){DrawBaseline(dc,world,width,height,center,dark,interacting,invalidate);return;}
         using var total=AtlasProfiling.Measure("Vector.Total");var clock=Stopwatch.StartNew();var z=Math.Log2(world/256);var visible=new Rect(center.X-width/world/2,center.Y-height/world/2,width/world,height/world);var style=dark?darkStyle:lightStyle;

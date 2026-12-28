@@ -19,6 +19,8 @@ public sealed partial class NativeAtlasPilot
         if(Encoding.ASCII.GetString(reader.ReadBytes(8))!="GSBASE02" || reader.ReadInt32()!=2)throw new InvalidDataException("Unsupported compact basemap");
         var count=reader.ReadInt32();if(count<1 || count>100000)throw new InvalidDataException("Invalid compact feature count");
         string[] kinds=["land","urban","water","river","boundary","region"];
+        dataset.WorldGeometry=new WorldGeometryStore();
+        var coordinates=new List<uint>();
         for(var f=0;f<count;f++)
         {
             var lod=reader.ReadByte();var kind=reader.ReadByte();var polygon=reader.ReadBoolean();
@@ -26,16 +28,16 @@ public sealed partial class NativeAtlasPilot
             var x0=reader.ReadSingle();var y0=reader.ReadSingle();var x1=reader.ReadSingle();var y1=reader.ReadSingle();
             if(!float.IsFinite(x0+y0+x1+y1) || x0<0 || y0<0 || x1>1 || y1>1 || x1<x0 || y1<y0)throw new InvalidDataException("Invalid compact bounds");
             var paths=reader.ReadInt32();if(paths<1 || paths>1024)throw new InvalidDataException("Invalid compact path count");
-            var geometry=new StreamGeometry{FillRule=FillRule.EvenOdd};
-            using(var context=geometry.Open())for(var p=0;p<paths;p++)
+            coordinates.Clear();
+            for(var p=0;p<paths;p++)
             {
                 var length=reader.ReadInt32();if(length<2 || length>10000 || (vertices+=length)>4000000)throw new InvalidDataException("Compact vertex budget exceeded");
-                Point ReadPoint(){var x=reader.ReadUInt32();var y=reader.ReadUInt32();if(x>1000000000 || y>1000000000)throw new InvalidDataException("Invalid compact point");return new(x/1e9,y/1e9);}
-                context.BeginFigure(ReadPoint(),polygon,polygon);var points=new Point[length-1];for(var i=0;i<points.Length;i++)points[i]=ReadPoint();context.PolyLineTo(points,true,false);
+                coordinates.Add((uint)length);
+                for(var i=0;i<length*2;i++)
+                {var value=reader.ReadUInt32();if(value>1000000000)throw new InvalidDataException("Invalid compact point");coordinates.Add(value);}
             }
-            geometry.Freeze();
             var b=new Rect(new Point(x0,y0),new Point(x1,y1));b.Inflate(1e-7,1e-7);
-            var shape=new Shape(lod,kinds[kind],polygon,geometry,b);dataset.Shapes.Add(shape);
+            var shape=new Shape(lod,kinds[kind],polygon,coordinates.ToArray(),b,dataset.WorldGeometry);dataset.Shapes.Add(shape);
             var ix0=(int)Math.Floor(b.Left*256);var ix1=(int)Math.Floor(b.Right*256);var iy0=(int)Math.Floor(b.Top*256);var iy1=(int)Math.Floor(b.Bottom*256);
             if((long)(ix1-ix0+1)*(iy1-iy0+1)>64){dataset.Wide.Add(shape);continue;}
             for(var x=ix0;x<=ix1;x++)for(var y=iy0;y<=iy1;y++)

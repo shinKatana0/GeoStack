@@ -16,4 +16,4 @@ Occasional pauses during window resizing remain unresolved; measurements include
 
 Copy is the default. Keep backups before moving valuable files. Interrupted transfers, failing hardware and every filesystem or power-loss scenario cannot be covered by a universal recovery guarantee. Review incomplete operations before continuing.
 
-GeoStack-owned source and original branding use Apache-2.0, Copyright 2026 shinKatana0. Windows binary distribution has separate unresolved FFmpeg/Perl obligations. Unsigned builds may be blocked by Windows security policy. There is no Android application in this repository.
+GeoStack-owned source and original branding use Apache-2.0, Copyright 2026 shinKatana0. Keep the [FFmpeg and Perl sources and notices](../release/windows056/SOURCE_ACCESS.md) available when redistributing the Windows package. Unsigned builds may be blocked by Windows security policy. There is no Android application in this repository.

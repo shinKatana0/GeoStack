@@ -11,3 +11,10 @@ regexes = ['''^& [$]exif -overwrite_original -n '-Keys:GPSCoordinates=37[.]7749 
 [[allowlists]]
 description = "Generated local CI/build output is not a publication input"
 paths = ['(?:^|/)(?:[.]local|bin|obj|[.]git)/']
+
+[[allowlists]]
+description = "Exact SHA-256 of the sealed selection token schema"
+condition = "AND"
+paths = ['(?:^|/)docs/integration/v1/SHA256SUMS[.]json$']
+regexTarget = "secret"
+regexes = ['^7c6c357713c4b1e786c240c4f4b9aaeb97dbd60260de08f32cc7f71a538faa3d$']

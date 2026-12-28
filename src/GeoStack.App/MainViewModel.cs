@@ -32,6 +32,33 @@ public sealed class MainViewModel : Observable
     public PreviewService Previews { get; }
     internal bool DiagnosticSuppressThumbnailDelivery { get; set; }
     private readonly string dataDirectory;
+    private List<MediaItem> standaloneItems = [];
+    public ImportedCollectionStore Collections { get; }
+    public string? ActiveCollectionId { get; private set; }
+    public bool IsImportedSource => ActiveCollectionId != null;
+    internal CollectionFilterIndex? FilterIndex { get; private set; }
+    internal string? ActiveCollectionTitle { get; private set; }
+    private LibraryGpsFilter activeFilter;
+    private CollectionFilterResult? importedScope;
+    public IReadOnlyList<MediaItem> ScopeItems => importedScope?.Items ?? LibraryFilter.Apply(Items,activeFilter).ToArray();
+    internal int ImportedLocated => importedScope?.Located ?? 0;
+    internal LibraryGpsFilter GpsFilter => activeFilter;
+    internal void SetGpsFilter(LibraryGpsFilter filter)
+    {
+        if (activeFilter == filter) return;
+        activeFilter = filter;
+        Changed(nameof(Counters));
+    }
+    internal void ApplyCollectionFilters(IReadOnlySet<string> people, PeopleMatch match, IReadOnlySet<string> events,
+        CaptureDateFilter date, LibraryGpsFilter gps)
+    {
+        importedScope = FilterIndex?.Apply(people, match, events, date, gps);
+        activeFilter = gps;
+        Changed(nameof(Counters));
+    }
+    public bool IsCollectionImporting { get; private set; }
+    private bool switchingSource;
+    public bool CanChangeSource => !IsScanning && !IsRemoving && !IsOrganizing && !IsCollectionImporting && !switchingSource;
     private readonly HashSet<string> excludedPaths;
     private int scanVersion;
     public CancellationTokenSource? ScanCancellation { get; private set; }
@@ -42,7 +69,7 @@ public sealed class MainViewModel : Observable
     public double ScanFraction { get=>scanFraction; private set {scanFraction=value;Changed();} }
     public bool IsRemoving { get; private set; }
     public bool IsOrganizing {get;private set;}
-    public bool CanScan => !IsScanning && !IsRemoving && !IsOrganizing;
+    public bool CanScan => !IsImportedSource && CanChangeSource;
     internal bool BeginOrganization()
     {if(!CanScan)return false;IsOrganizing=true;Changed(nameof(CanScan));return true;}
     internal void EndOrganization(){IsOrganizing=false;Changed(nameof(CanScan));}
@@ -60,7 +87,17 @@ public sealed class MainViewModel : Observable
     public bool IsEmpty => Items.Count == 0;
     private string status = Strings.Get("Ready");
     public string Status { get => status; set { status = value; Changed(); } }
-    public string Counters => $"{Items.Count:N0} {Strings.Get("Files")}   ·   {Items.Count(x => x.HasLocation):N0} {Strings.Get("Located")}   ·   {Items.Count(x => !x.HasLocation):N0} {Strings.Get("NoGps")}";
+    public string Counters
+    {
+        get
+        {
+            if (importedScope is { } imported)
+                return string.Format(Strings.Get("CollectionFilterCount"), imported.Items.Count, Items.Count, imported.Located, imported.Items.Count - imported.Located);
+            var scope = ScopeItems;
+            var located = scope.Count(item => item.HasLocation);
+            return $"{scope.Count:N0} {Strings.Get("Files")}   ·   {located:N0} {Strings.Get("Located")}   ·   {scope.Count-located:N0} {Strings.Get("NoGps")}";
+        }
+    }
     public string SidebarTitle { get; private set; } = Strings.Get("Library");
     public IReadOnlyList<string> Errors { get; private set; } = [];
     public event Action? LibraryChanged;
@@ -68,16 +105,46 @@ public sealed class MainViewModel : Observable
     public void RefreshLanguage() { Changed(nameof(Counters)); Changed(nameof(PageLabel)); Changed(nameof(SelectionSummary)); }
     public MainViewModel(string? dataDirectory = null)
     {
-        this.dataDirectory = dataDirectory ?? App.DataDirectory; Previews = new(this.dataDirectory);
+        this.dataDirectory = dataDirectory ?? App.DataDirectory; Previews = new(this.dataDirectory); Collections = new(this.dataDirectory);
         StartupTrace.Mark("IndexOpening");
         using var index = new MediaIndex(Path.Combine(this.dataDirectory, "index.db"));
         StartupTrace.Mark("IndexOpened");
         Items = index.ReadAll().ToList();
+        standaloneItems = Items;
         excludedPaths=index.Exclusions();
         StartupTrace.Mark("IndexRead");
     }
     public Task ScanAsync(string path) => ScanInputsAsync([path], false);
     public Task ImportAsync(IEnumerable<string> paths) => ScanInputsAsync(paths.ToArray(), true);
+    public async Task SwitchSourceAsync(string? collectionId)
+    {
+        if(!CanChangeSource)throw new InvalidOperationException("Library is busy");
+        switchingSource=true;Changed(nameof(CanScan));try{
+        var imported=collectionId==null?null:await Task.Run(()=>
+        {
+            var collection=Collections.Read(collectionId) ?? throw new IOException("Collection is unavailable");
+            return new { Collection = collection, Index = new CollectionFilterIndex(collection) };
+        });
+        ActivateSource(imported?.Collection, imported?.Index);
+        }finally{switchingSource=false;Changed(nameof(CanScan));}
+    }
+    internal void ActivateSource(ExchangeCollection? collection, CollectionFilterIndex? index)
+    {
+        if(!IsImportedSource)standaloneItems=Items;
+        CancelPageThumbnails();ActiveCollectionId=collection?.CollectionId;
+        Items=collection?.Items.ToList()??standaloneItems;
+        ActiveCollectionTitle=collection?.DisplayName;
+        FilterIndex=index;
+        importedScope=collection==null?null:new(Items,Items.Count(item=>item.HasLocation));
+        activeFilter=LibraryGpsFilter.All;
+        Changed(nameof(IsImportedSource));Changed(nameof(CanScan));Changed(nameof(IsEmpty));Changed(nameof(Counters));LibraryChanged?.Invoke();
+    }
+    public async Task<CollectionImportResult> ImportCollectionAsync(string path,IProgress<CollectionProgress>? progress,CancellationToken token)
+    {
+        if(!CanChangeSource)throw new InvalidOperationException("Library is busy");IsCollectionImporting=true;Changed(nameof(CanScan));
+        try{return await Collections.ImportAsync(path,progress,token);}
+        finally{IsCollectionImporting=false;Changed(nameof(CanScan));}
+    }
     private async Task ScanInputsAsync(IReadOnlyList<string> paths, bool dropped)
     {
         if (!CanScan) return;
@@ -118,6 +185,7 @@ public sealed class MainViewModel : Observable
     public Task RemoveFromLibraryAsync(MediaItem item) => RemoveManyFromLibraryAsync([item]);
     public async Task RemoveManyFromLibraryAsync(IReadOnlyList<MediaItem> items)
     {
+        if(IsImportedSource||items.Any(m=>m.IsImported))throw new InvalidOperationException("Imported collections are read-only");
         var paths=items.Select(m=>MediaInputs.NormalizePath(m.Path)).Where(p=>Items.Any(m=>string.Equals(MediaInputs.NormalizePath(m.Path),p,StringComparison.OrdinalIgnoreCase))).ToHashSet(StringComparer.OrdinalIgnoreCase);
         if(paths.Count==0)return;
         IsRemoving=true;Changed(nameof(CanScan));
@@ -138,6 +206,14 @@ public sealed class MainViewModel : Observable
     public event Action? PageChanging;
     public event Action? PagePublished;
     private int selectionVersion;
+    private CancellationTokenSource? pageThumbnails;
+    private void CancelPageThumbnails()
+    {
+        ++selectionVersion;
+        pageThumbnails?.Cancel();
+        pageThumbnails?.Dispose();
+        pageThumbnails = null;
+    }
     private IReadOnlyList<MediaItem> selection = [];
     public IReadOnlyList<MediaItem> Selection => selection;
     public int PageIndex { get; private set; }
@@ -145,23 +221,27 @@ public sealed class MainViewModel : Observable
     public string SelectionSummary => $"{Strings.Get("PhotoCountLabel")}: {selection.Count(m=>m.Kind=="Photo")} · {Strings.Get("VideoCountLabel")}: {selection.Count(m=>m.Kind=="Video")}";
     public string PageLabel => $"{PageIndex + 1} / {PageCount} · {selection.Count:N0} {Strings.Get("Count")}";
     public bool SortNewest { get; set; }
-    public async Task ShowItems(IEnumerable<MediaItem> items, string title, int page = 0)
+    public async Task ShowItems(IEnumerable<MediaItem> items, string title, int page = 0, bool loadThumbnails = true)
     {
         selection = (SortNewest ? items.OrderByDescending(m => m.Captured).ThenBy(m => m.Path, StringComparer.OrdinalIgnoreCase) : items.OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase).ThenBy(m => m.Path, StringComparer.OrdinalIgnoreCase)).ToArray(); PageIndex = Math.Clamp(page,0,PageCount-1);
         SidebarTitle = title; Changed(nameof(SidebarTitle)); Changed(nameof(SelectionSummary));
-        await ShowPage(PageIndex);
+        await ShowPage(PageIndex, loadThumbnails);
     }
-    public async Task ShowPage(int page)
+    public async Task ShowPage(int page, bool loadThumbnails = true)
     {
-        var version = ++selectionVersion;
+        CancelPageThumbnails();
+        var version = selectionVersion;
         PageIndex = Math.Clamp(page, 0, PageCount - 1); Changed(nameof(PageLabel));
         PageChanging?.Invoke();
         VisibleItems.Clear(); foreach (var item in selection.Skip(PageIndex * 120).Take(120)) VisibleItems.Add(new(item));
         PagePublished?.Invoke();
+        if (!loadThumbnails) return;
+        pageThumbnails = new();
+        var token = pageThumbnails.Token;
         // Small thumbnails and bounded workers keep selection responsive while previews are prepared.
         await Parallel.ForEachAsync(VisibleItems.Take(120).ToArray(), new ParallelOptions { MaxDegreeOfParallelism = 2 }, async (item, _) => {
-            if (version != selectionVersion) return;
-            var image = await Previews.GetAsync(item.Item.Path, true);
+            if (token.IsCancellationRequested || version != selectionVersion) return;
+            var image = await Previews.GetAsync(item.Item, true, token);
             if (System.Windows.Application.Current is { } app) await app.Dispatcher.InvokeAsync(() => { if (!DiagnosticSuppressThumbnailDelivery && version == selectionVersion) item.Thumbnail = image; },System.Windows.Threading.DispatcherPriority.Background);
             else if (version == selectionVersion) item.Thumbnail = image;
         });

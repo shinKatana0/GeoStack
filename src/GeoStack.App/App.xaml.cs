@@ -49,6 +49,10 @@ public partial class App : Application
             StartupTrace.Mark("PreferencesAndThemeLoaded");
             SystemEvents.UserPreferenceChanged += OnSystemPreferenceChanged;
             var window = new MainWindow(); MainWindow = window;window.Title=RuntimeIdentity.WindowTitle;
+            var collectionAt=Array.IndexOf(e.Args,"--open-collection");
+            if(collectionAt>=0 && collectionAt+1<e.Args.Length)window.Dispatcher.BeginInvoke(async()=>{try{await window.OpenStartupCollection(e.Args[collectionAt+1]);}catch(Exception ex)when(ex is IOException or UnauthorizedAccessException or InvalidOperationException){window.ViewModel.Status=Strings.Get("CollectionFailed")+": "+ex.Message;}});
+            var collectionVerifyAt=Array.IndexOf(e.Args,"--verify-collections");
+            if(collectionVerifyAt>=0&&collectionVerifyAt+1<e.Args.Length)window.Dispatcher.BeginInvoke(async()=>{try{await window.VerifyCollections(e.Args[collectionVerifyAt+1]);Shutdown();}catch(Exception ex){File.WriteAllText(Path.Combine(DataDirectory,"collection-verification-error.txt"),ex.ToString());Shutdown(1);}});
             if(e.Args.Contains("--verify-release-gallery"))window.Dispatcher.BeginInvoke(async()=>{try{await window.VerifyReleaseGallery();Shutdown();}catch(Exception ex){File.WriteAllText(Path.Combine(DataDirectory,"gallery-error.txt"),ex.ToString());Shutdown(1);}});
             if(e.Args.Contains("--prepare-organization055") || e.Args.Contains("--verify-organization055"))window.Dispatcher.BeginInvoke(async()=>{try{await window.PrepareOrganization055(e.Args.Contains("--verify-organization055"));if(e.Args.Contains("--verify-organization055"))Shutdown();}catch(Exception ex){File.WriteAllText(Path.Combine(DataDirectory,"organization055-error.txt"),ex.ToString());Shutdown(1);}});
             if(e.Args.Contains("--prepare-urban-preview") || e.Args.Contains("--verify-urban-lite"))window.Dispatcher.BeginInvoke(async()=>{try{await window.PrepareUrbanPilot(e.Args.Contains("--verify-urban-lite"),e.Args.Contains("--urban-captures"));if(e.Args.Contains("--verify-urban-lite"))Shutdown();}catch(Exception ex){File.WriteAllText(Path.Combine(DataDirectory,"urban-error.txt"),ex.ToString());Shutdown(1);}});
@@ -80,6 +84,8 @@ public partial class App : Application
                 }
                 catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){if(!window.Dispatcher.HasShutdownStarted)window.ViewModel.Status=Strings.Get("MoveRecovery");}
             };
+            if(e.Args.Contains("--verify-memory-workflow")) window.Dispatcher.BeginInvoke(async()=>{try{await window.VerifyMemoryWorkflow();Shutdown();}catch(Exception ex){File.WriteAllText(Path.Combine(DataDirectory,"memory-error.txt"),ex.ToString());Shutdown(1);}});
+            if(e.Args.Contains("--verify-windows056")) window.Dispatcher.BeginInvoke(async()=>{try{await window.VerifyWindows056(e.Args.Contains("--acquire-detail056"));Shutdown();}catch(Exception ex){File.WriteAllText(Path.Combine(DataDirectory,"windows056-error.txt"),ex.ToString());Shutdown(1);}});
             if(e.Args.Contains("--verify-download05") || e.Args.Contains("--verify-download05-restart")) window.Dispatcher.BeginInvoke(async()=>{try{await window.VerifyDownloads05(e.Args.Contains("--verify-download05"));Shutdown();}catch(Exception ex){File.WriteAllText(Path.Combine(DataDirectory,"download05-error.txt"),ex.ToString());Shutdown(1);}});
             if(e.Args.Contains("--verify-large05")) window.Dispatcher.BeginInvoke(async()=>{try{await window.VerifyLargeLibrary05();Shutdown();}catch(Exception ex){File.WriteAllText(Path.Combine(DataDirectory,"large-library05-error.txt"),ex.ToString());Shutdown(1);}});
             var scanArg = Array.IndexOf(e.Args, "--scan");
@@ -118,7 +124,7 @@ public partial class App : Application
                 var modeAt=Array.IndexOf(e.Args,"--composition-mode");var mode=modeAt>=0?e.Args[modeAt+1]:"normal";
                 window.Dispatcher.BeginInvoke(async()=>{try{await window.VerifyComposition(mode);Shutdown();}catch(Exception ex){File.WriteAllText(Path.Combine(DataDirectory,"composition-error.txt"),ex.ToString());Shutdown(1);}});
             }
-            if(atlasPilotArg>=0 && atlasPilotArg+1<e.Args.Length)window.Dispatcher.BeginInvoke(async()=>{try{if(e.Args.Contains("--verify-atlas-performance"))_=new AtlasProfiling(window.Dispatcher);await window.Atlas.EnableAtlasPilotAsync(e.Args[atlasPilotArg+1]);window.Atlas.AtlasPilot!.UseOptimizedRendering=!e.Args.Contains("--atlas-baseline-rendering");window.Title="GeoStack · "+Strings.Get("AtlasPilot");window.Atlas.InvalidateVisual();if(e.Args.Contains("--verify-atlas-performance")){await window.VerifyAtlasPerformance();Shutdown();}else if(e.Args.Contains("--verify-atlas-pilot")){await window.VerifyAtlasPilot();Shutdown();}}catch(Exception ex){File.WriteAllText(Path.Combine(DataDirectory,"atlas-pilot-error.txt"),ex.ToString());Shutdown(1);}});
+            if(atlasPilotArg>=0 && atlasPilotArg+1<e.Args.Length)window.Dispatcher.BeginInvoke(async()=>{try{if(e.Args.Contains("--verify-atlas-performance"))_=new AtlasProfiling(window.Dispatcher);await window.Atlas.EnableAtlasPilotAsync(e.Args[atlasPilotArg+1]);window.Atlas.AtlasPilot!.UseOptimizedRendering=!e.Args.Contains("--atlas-baseline-rendering");window.Title="GeoStack \u00b7 "+Strings.Get("AtlasPilot");window.Atlas.InvalidateVisual();if(e.Args.Contains("--verify-atlas-performance")){await window.VerifyAtlasPerformance();Shutdown();}else if(e.Args.Contains("--verify-atlas-pilot")){await window.VerifyAtlasPilot();Shutdown();}}catch(Exception ex){File.WriteAllText(Path.Combine(DataDirectory,"atlas-pilot-error.txt"),ex.ToString());Shutdown(1);}});
             var dragArg=Array.IndexOf(e.Args,"--verify-drag-continuity");
             if(e.Args.Contains("--verify-atlas-gate"))window.Dispatcher.BeginInvoke(async()=>{try{await window.VerifyAtlasGate(e.Args);Shutdown();}catch(Exception ex){File.WriteAllText(Path.Combine(DataDirectory,"atlas-gate-error.txt"),ex.ToString());Shutdown(1);}});
             if(dragArg>=0 && dragArg+1<e.Args.Length)window.Dispatcher.BeginInvoke(async()=>{try{await window.VerifyDragContinuity(e.Args[dragArg+1]);Shutdown();}catch(Exception ex){File.WriteAllText(Path.Combine(DataDirectory,"drag-error.txt"),ex.ToString());Shutdown(1);}});
@@ -174,11 +180,18 @@ public partial class App : Application
         { window.ViewModel.Status=Strings.Get("AtlasFallback"); }
     }
     private void OnSystemPreferenceChanged(object sender, UserPreferenceChangedEventArgs e) { if (Settings.Theme == "System") Dispatcher.Invoke(ApplyTheme); }
+    private static bool CurrentDarkTheme()=>Preferences.IsDarkTheme(Settings.Theme, (int?)Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) == 0);
+    internal static void ApplyWindowTheme(Window window)=>WindowTheme.Apply(window,CurrentDarkTheme());
     public static void ApplyTheme()
     {
-        var dark = Preferences.IsDarkTheme(Settings.Theme, (int?)Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) == 0);
-        foreach (var (key, value) in new[] { ("Surface", dark ? "#202C35" : "#FFFFFF"), ("Background", dark ? "#14212A" : "#F3F5F7"), ("Text", dark ? "#E6F0F3" : "#172B3A"), ("Muted", dark ? "#9BAEB8" : "#637482"), ("Line", dark ? "#364852" : "#DFE6EA") }) Current.Resources[key] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(value));
-        foreach (Window window in Current.Windows) { WindowTheme.Apply(window, dark); if (window is MainWindow main) main.RefreshTheme(); }
+        var dark=CurrentDarkTheme();var changed=false;
+        foreach (var (key, value) in new[] { ("Surface", dark ? "#202C35" : "#FFFFFF"), ("Background", dark ? "#14212A" : "#F3F5F7"), ("Text", dark ? "#E6F0F3" : "#172B3A"), ("Muted", dark ? "#9BAEB8" : "#637482"), ("Line", dark ? "#364852" : "#DFE6EA") })
+        {
+            var color=(Color)ColorConverter.ConvertFromString(value);
+            if(Current.Resources[key] is SolidColorBrush brush && brush.Color==color)continue;
+            Current.Resources[key]=new SolidColorBrush(color);changed=true;
+        }
+        foreach (Window window in Current.Windows) { WindowTheme.Apply(window, dark); if (changed && window is MainWindow main) main.RefreshTheme(); }
     }
     protected override void OnExit(ExitEventArgs e) { SystemEvents.UserPreferenceChanged -= OnSystemPreferenceChanged;validationSession?.Dispose(); base.OnExit(e); }
 }

@@ -9,6 +9,7 @@ namespace GeoStack.Core;
 public readonly record struct DownloadTile(int Zoom,int X,int Y);
 public sealed record MapDownloadArea(string Id,GeographicName? Place,int MediaCount,int MissingCount,double West,double South,double East,double North,bool Installed,bool Supported,bool Isolated,IReadOnlyList<DownloadTile> Tiles)
 {
+    public IReadOnlyList<GeographicName> Places { get; init; } = [];
     public bool IsContext { get; init; }
     public double? ContextX { get; init; }
     public double? ContextY { get; init; }
