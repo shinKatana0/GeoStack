@@ -10,7 +10,7 @@ The always-on lightweight global fallback contains land/water, boundaries, popul
 <!-- section:download -->
 ## Download deliberately
 
-Open Maps → Download Detailed Maps for My Library. Indexed GPS locations are grouped independently from visual marker clusters. The preview distinguishes actual installed tile/zoom coverage from missing context/detail. Review bounds, provider, attribution, detail, destination and size. Unknown source/installed sizes stay unknown; conservative upper bounds are labelled. Deselect unwanted regions and confirm before network activity.
+Open Maps → Download Maps for My Photos. Indexed GPS locations are grouped independently from visual marker clusters. The preview distinguishes actual installed tile/zoom coverage from missing context/detail. Review bounds, provider, attribution, detail, destination and size. Unknown source/installed sizes stay unknown; conservative upper bounds are labelled. Deselect unwanted regions and confirm before network activity.
 
 Downloads use bounded Protomaps range acquisition and compatible local conversion. No public OSM tile-server scraping. Verified completed maps persist; cancellation removes unfinished work without discarding completed regions. Normal browsing is offline. Requests reveal chosen geographic areas, not media, filenames, EXIF or individual coordinate lists.
 

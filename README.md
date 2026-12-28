@@ -8,7 +8,9 @@ English | [Русский](README.ru.md)
 
 GeoStack puts your photos and videos on a map using the GPS information saved in each file. Browse a trip by place, view photos taken near one another, and copy or move selected files into country/city folders. Use JPEG, HEIC, supported RAW files and videos together, and download more detailed maps when you need them.
 
-**Download GeoStack portable for Windows.** [Official release](https://github.com/shinKatana0/GeoStack/releases/latest) · [Installation and release materials](docs/WINDOWS_RELEASE.md).
+**[Download GeoStack 0.5.6 for Windows x64 (ZIP)](https://github.com/shinKatana0/GeoStack/releases/download/v0.5.6/GeoStack-0.5.6-windows-x64.zip)** · [Installation and release materials](docs/WINDOWS_RELEASE.md).
+
+Extract the whole ZIP, run `GeoStack.exe` and drag in a trip folder. Double-click a photo with GPS to see where you took it. Browsing leaves your originals in place.
 
 ![World map with photo groups and the Media Library](docs/screenshots/world-Light.png)
 
@@ -48,11 +50,13 @@ The executables are unsigned. Windows SmartScreen or Smart App Control may warn 
 <!-- section:maps -->
 ## Maps for your library
 
-The world map works offline. For more local detail, open **Maps → Download Detailed Maps for My Library**. Review the proposed areas, coverage and storage requirements, then choose what to download. Installed maps can be used offline afterward.
+The world map works offline. For more local detail, open **Maps → Download Maps for My Photos**. Review the proposed areas, coverage and storage requirements, then choose what to download. Installed maps can be used offline afterward. Confirm with **Download Selected Maps**.
 
 The built-in atlas is an overview, not a worldwide street map. Detail and translated place names depend on installed data. See [offline maps](docs/OFFLINE_MAPS.md).
 
 **Before upgrading**, close GeoStack and back up the portable folder, including `data/settings.json` and locally installed data. Keep original media and any separately stored maps in your backup too. Extract each version to a separate folder. To uninstall, close the app and remove only the program copy once your data is safe.
+
+The default `data` folder beside the executable holds your settings, library (`index.db`) and collections (`collections.db`). A separate extraction starts with an empty library. With GeoStack closed, copy your backed-up `data` folder into the new folder before first launch. If you use `--data`, back up and reuse that profile directory.
 
 **Map detail and folder names use different data.** Downloaded map tiles change what you see. Administrative boundaries determine which country, city and optional district contain a GPS point. If a folder name is missing, check boundary coverage before downloading more tiles.
 
@@ -104,6 +108,8 @@ Exchange requires GeoStack Windows 0.5.6 and [Sorta](https://github.com/shinKata
 
 1. Index a trip folder in Sorta. Filter by event or person and check the selection, including files without GPS.
 2. Export a reference ZIP. Choose **Open collection** on Windows while the originals are still accessible.
+
+   The collection is read-only. **Open verified original** may fail if you move the files. Importing the same revision again leaves the collection unchanged. Older revisions are rejected. Return to **Library source → My local library** to work with your own files.
 3. For Android, export a portable ZIP or use `.gscollection` for a large selection. Transfer that file, choose **Collections → Import collection** and reopen it offline.
 4. To update the trip, export a new revision of the same collection and import it again. Keep the old export until you have checked the new one.
 

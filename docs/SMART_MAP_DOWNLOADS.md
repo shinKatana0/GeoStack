@@ -24,12 +24,12 @@ GeoStack downloads detailed maps only for areas you select and confirm. Normal m
 ## Use
 
 1. Import photos/videos through Open Folder or additive file/folder drop.
-2. Open **Maps → Download Detailed Maps for My Library**.
+2. Open **Maps → Download Maps for My Photos**.
 3. Review geographic areas, media counts, bounds, installed/missing status, zoom 10–15, provider, attribution, unknown sizes and conservative installed-space bounds. Without reliable city boundaries, the label says “Area near” a verified region/country plus coordinates; it does not invent a city assignment.
 4. Deselect unnecessary areas. Isolated singleton locations in a larger library start deselected for review. Files without GPS never create downloads.
-5. Choose **Download All Missing Maps**. This is the network confirmation. A separate warning appears when the conservative installed bound exceeds 1 GiB.
+5. Choose **Download Selected Maps**. This is the network confirmation. A separate warning appears when the conservative installed bound exceeds 1 GiB.
 6. Watch region/tile/byte progress. Cancel preserves verified completed regions and removes this operation's unfinished files. Reopen the plan to continue missing regions.
-7. Installed maps appear in Map Manager. Activate or Show Map Coverage; use ordinary media navigation. Restart and browse without network access.
+7. Installed maps appear in Map Manager. Activate or Show coverage; use ordinary media navigation. Restart and browse without network access.
 
 The preview performs no HTTP requests. A download requests only byte ranges from a fixed public Protomaps archive. No photographs, videos, filenames, EXIF records, database or coordinate list is uploaded. Requested archive ranges can reveal the geographic areas being prepared. There is no telemetry, account, subscription or background downloading.
 
