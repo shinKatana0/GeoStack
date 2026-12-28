@@ -72,6 +72,8 @@ Normal browsing works offline, without accounts, telemetry or cloud uploads. Map
 
 Copy preserves originals and is the default. Move is a separate choice: GeoStack checks the destination before removing the source file. Review the folders, keep backups and check interrupted operations before continuing. See [copy, move and recovery](docs/GEOGRAPHIC_ORGANIZATION.md).
 
+Files without GPS are skipped by default. If the city is unknown, check the proposed region or country folder.
+
 <!-- section:gallery -->
 ## A closer look
 
@@ -120,3 +122,5 @@ Exchange requires GeoStack Windows 0.5.6 and [Sorta](https://github.com/shinKata
 | `.gscollection` | — | Import | Streamed records and previews |
 
 No export replaces a backup of the originals. Names, GPS coordinates, people and events can identify someone even without the original files. Share only with trusted recipients. Sorta can reuse cached previews. Leave space for the cache, export and imported copy. Streaming reduces the need to read the whole file at once, but device limits still apply.
+
+[Sorta user guide](https://github.com/shinKatana0/sorta/blob/main/docs/guide/user-guide.en.md)
