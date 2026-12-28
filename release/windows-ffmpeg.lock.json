@@ -1,23 +1,24 @@
 {
-  "ffmpeg": {
-    "version": "9.0.1",
-    "url": "https://ffmpeg.org/releases/ffmpeg-9.0.1.tar.xz",
-    "sha256": "cf38e0e28c7e5605942c4a77755349b0145804a397af37eb1fb4c77cb237f635"
-  },
-  "toolchain": {
-    "version": "2.11.0",
-    "url": "https://github.com/skeeto/w64devkit/releases/download/v2.11.0/w64devkit-x64-2.11.0.7z.exe",
-    "sha256": "54c2bb9962e8a30c8270e34c5efc3d5fee579f53087fa7d435b95fbba2af7b2b"
-  },
-  "patches": [],
-  "external_codec_libraries": [],
-  "network_enabled": false,
-  "zlib": {
-    "version": "1.3.1",
-    "url": "https://zlib.net/fossils/zlib-1.3.1.tar.gz",
-    "sha256": "9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23"
-  },
-  "compression_libraries": [
-    "zlib 1.3.1"
-  ]
+ "ffmpeg": {
+  "version": "9.0.3",
+  "url": "https://ffmpeg.org/releases/ffmpeg-9.0.3.tar.xz",
+  "sha256": "ca9648b3add91f598ae8fecdddc18d8e58adc210efff22fd14a3ed39664aa7da"
+ },
+ "toolchain": {
+  "version": "2.11.0",
+  "url": "https://github.com/skeeto/w64devkit/releases/download/v2.11.0/w64devkit-x64-2.11.0.7z.exe",
+  "sha256": "54c2bb9962e8a30c8270e34c5efc3d5fee579f53087fa7d435b95fbba2af7b2b"
+ },
+ "patches": [],
+ "external_codec_libraries": [],
+ "network_enabled": false,
+ "zlib": {
+  "version": "1.3.1",
+  "url": "https://zlib.net/fossils/zlib-1.3.1.tar.gz",
+  "sha256": "9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23"
+ },
+ "compression_libraries": [
+  "zlib 1.3.1"
+ ],
+ "windows_x64_binary_sha256": "5054fc8643191647c9f08e894ee8a266a504834c733e77f127a070bfb568d11a"
 }

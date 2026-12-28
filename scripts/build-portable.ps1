@@ -84,7 +84,9 @@ if($ReleaseTemplateDirectory){
     Copy-Item "$repo/release/windows056/RELEASE_NOTES.*.md" "$destination/compliance" -Force
     Copy-Item "$template/NOTICE","$template/THIRD_PARTY_NOTICES.md","$template/tool-inventory.json" $destination -Force
     Copy-Item "$repo/docs/WINDOWS_056.md","$repo/docs/WINDOWS_056.ru.md" "$destination/docs" -Force
-    # The unchanged third-party source archives stay publicly accessible with release 0.5.5.
+    # Require the reviewed 0.5.6 toolchain in addition to exact template equality.
+    $mediaLock=Get-Content "$repo/release/windows-ffmpeg.lock.json" -Raw | ConvertFrom-Json
+    if ((Get-FileHash "$destination/tools/FFmpeg/ffmpeg.exe").Hash -ne $mediaLock.windows_x64_binary_sha256) {throw 'Unexpected FFmpeg binary'}
     Copy-Item "$repo/release/windows056/SOURCE_ACCESS.md" "$destination/compliance/SOURCE_ACCESS.md" -Force
 }
 $testFailure=$null

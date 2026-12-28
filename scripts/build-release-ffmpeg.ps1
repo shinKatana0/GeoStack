@@ -19,10 +19,10 @@ if(!(Test-Path "$toolchain/bin/gcc.exe")){
     & "$inputs/w64devkit-x64-2.11.0.7z.exe" -y "-o$stage/toolchain"
     if($LASTEXITCODE -ne 0){throw 'Compiler extraction failed'}
 }
-$build=Join-Path $stage 'build/ffmpeg-9.0.1'
+$build=Join-Path $stage 'build/ffmpeg-9.0.3'
 if(!(Test-Path "$build/configure")){
     New-Item -ItemType Directory -Force (Join-Path $stage 'build') | Out-Null
-    tar.exe -xf "$inputs/ffmpeg-9.0.1.tar.xz" -C "$stage/build"
+    tar.exe -xf "$inputs/ffmpeg-9.0.3.tar.xz" -C "$stage/build"
     if($LASTEXITCODE -ne 0){throw 'Source extraction failed'}
 }
 if(!(Test-Path "$stage/build/zlib-1.3.1/zlib.h")){
@@ -31,6 +31,7 @@ if(!(Test-Path "$stage/build/zlib-1.3.1/zlib.h")){
 }
 $env:GEOSTACK_FFMPEG_BUILD=$build.Replace('\','/')
 $env:TEMP=Join-Path $stage 'temp';$env:TMP=$env:TEMP
+$env:TMPDIR=$env:TEMP.Replace('\','/')
 $priorPath=$env:PATH
 try{
     $env:PATH="$toolchain/bin;"+$priorPath
